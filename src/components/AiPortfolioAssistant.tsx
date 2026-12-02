@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, MessageSquare, RotateCcw, X } from 'lucide-react';
+import { lookupPortfolioFacts } from '../utils/portfolioLookup';
 import type { PortfolioData } from '../types/portfolio';
 
 interface ChatTurn {
   role: 'user' | 'model';
   text: string;
+  sourceLabel?: string;
 }
 
 interface AiPortfolioAssistantProps {
@@ -66,24 +68,33 @@ export function AiPortfolioAssistant({
     setInput('');
     setIsLoading(true);
 
+    const endpoint = import.meta.env.VITE_ASSISTANT_API_URL || '/api/assistant';
+
     try {
-      const response = await fetch('/api/assistant', {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           question: trimmed,
-          history: messages,
+          history: messages.map(({ role, text }) => ({ role, text })),
           portfolioData,
         }),
       });
 
       const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        throw new Error(
-          'The live AI assistant requires the Node server (/api/assistant) and is unavailable on static-only hosting like GitHub Pages.'
-        );
+      if (response.status === 404 || !contentType.includes('application/json')) {
+        const directLookup = lookupPortfolioFacts(trimmed, portfolioData);
+        setMessages([
+          ...nextHistory,
+          {
+            role: 'model',
+            text: directLookup,
+            sourceLabel: 'Portfolio Lookup (Static Host)',
+          },
+        ]);
+        return;
       }
 
       const payload = (await response.json()) as { answer?: string; error?: string };
@@ -203,7 +214,9 @@ export function AiPortfolioAssistant({
                       }
                     >
                       <p className="font-mono text-[10px] text-[#64748B] dark:text-[#94A3B8]">
-                        {turn.role === 'user' ? 'You' : 'Portfolio Assistant'}
+                        {turn.role === 'user'
+                          ? 'You'
+                          : turn.sourceLabel || 'Portfolio Assistant'}
                       </p>
                       <div className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[#111315] dark:text-[#F1F5F9]">
                         {turn.text}

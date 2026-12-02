@@ -30,15 +30,13 @@ const envConfig: FirebaseAppletConfig = {
   firestoreDatabaseId: import.meta.env.VITE_FIREBASE_DATABASE_ID || undefined,
 };
 
-export const firebaseConfig: FirebaseAppletConfig = {
-  apiKey: envConfig.apiKey || appletConfig.apiKey,
-  authDomain: envConfig.authDomain || appletConfig.authDomain,
-  projectId: envConfig.projectId || appletConfig.projectId,
-  storageBucket: envConfig.storageBucket || appletConfig.storageBucket,
-  messagingSenderId: envConfig.messagingSenderId || appletConfig.messagingSenderId,
-  appId: envConfig.appId || appletConfig.appId,
-  firestoreDatabaseId: envConfig.firestoreDatabaseId || appletConfig.firestoreDatabaseId,
-};
+const hasEnvFirebaseConfig = Boolean(
+  envConfig.apiKey && envConfig.projectId && envConfig.appId && envConfig.authDomain
+);
+
+export const firebaseConfig: FirebaseAppletConfig = hasEnvFirebaseConfig
+  ? envConfig
+  : appletConfig;
 
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey &&

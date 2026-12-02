@@ -49,6 +49,25 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.use('/api/assistant', (req, res, next) => {
+    const requestOrigin = req.headers.origin;
+    const allowedOrigins = new Set([
+      'https://benedictlu23.github.io',
+      process.env.APP_URL || '',
+      process.env.ALLOWED_ORIGIN || '',
+    ]);
+    if (requestOrigin && allowedOrigins.has(requestOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.post('/api/assistant', async (req, res) => {
     try {
       const { question, history, portfolioData } = req.body as {

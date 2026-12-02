@@ -145,6 +145,15 @@ export function AdminPortal({
     setErrorBanner(err instanceof Error ? err.message : String(err));
   };
 
+  const formatAuthError = (err: unknown, fallback: string): string => {
+    const raw = err instanceof Error ? err.message : fallback;
+    if (raw.includes('auth/unauthorized-domain')) {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return `Domain "${host}" is not authorized in your Firebase Authentication settings. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains (or connect your own Firebase project via VITE_FIREBASE_* variables).`;
+    }
+    return raw;
+  };
+
   const handleGoogleSignIn = async () => {
     if (!auth) return;
     setAuthError(null);
@@ -153,7 +162,7 @@ export function AdminPortal({
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
     } catch (err: unknown) {
-      setAuthError(err instanceof Error ? err.message : 'Google sign-in failed.');
+      setAuthError(formatAuthError(err, 'Google sign-in failed.'));
     } finally {
       setIsAuthenticating(false);
     }
@@ -167,7 +176,7 @@ export function AdminPortal({
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
     } catch (err: unknown) {
-      setAuthError(err instanceof Error ? err.message : 'Email/password sign-in failed.');
+      setAuthError(formatAuthError(err, 'Email/password sign-in failed.'));
     } finally {
       setIsAuthenticating(false);
     }
