@@ -125,6 +125,43 @@ export function sanitizeImageSrc(url?: string): string {
   return sanitizeHttpUrl(trimmed);
 }
 
+export function getProjectImages(
+  project: Pick<PortfolioProject, 'imageUrl' | 'galleryImages'>
+): string[] {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+
+  for (const raw of [...(project.galleryImages ?? []), project.imageUrl ?? '']) {
+    const clean = sanitizeImageSrc(raw);
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      ordered.push(clean);
+    }
+  }
+  return ordered.slice(0, 6);
+}
+
+function sanitizeProjectGalleryForStorage(
+  gallery?: string[],
+  coverFallback?: string
+): { coverUrl: string; galleryImages: string[] } {
+  const merged = getProjectImages({ galleryImages: gallery, imageUrl: coverFallback });
+  let totalBytes = 0;
+  const bounded: string[] = [];
+
+  for (const item of merged) {
+    if (item.length > 350000) continue;
+    if (totalBytes + item.length > 780000) break;
+    bounded.push(item);
+    totalBytes += item.length;
+  }
+
+  return {
+    coverUrl: bounded[0] ?? '',
+    galleryImages: bounded,
+  };
+}
+
 export function subscribeToPortfolio(
   includeDrafts: boolean,
   onData: (data: PortfolioData, hasRemoteRecords: boolean) => void,
@@ -207,6 +244,8 @@ export function subscribeToPortfolio(
             contactEmail: d.contactEmail ?? '',
             avatarUrl: d.avatarUrl ?? '',
             githubAccounts: Array.isArray(d.githubAccounts) ? d.githubAccounts : [],
+            aiDescription: d.aiDescription ?? '',
+            aiInstructions: d.aiInstructions ?? '',
           };
         } else {
           latestProfile = null;
@@ -241,6 +280,7 @@ export function subscribeToPortfolio(
             liveUrl: d.liveUrl ? String(d.liveUrl) : '',
             repoUrl: d.repoUrl ? String(d.repoUrl) : '',
             imageUrl: d.imageUrl ? String(d.imageUrl) : '',
+            galleryImages: Array.isArray(d.galleryImages) ? d.galleryImages.map(String) : [],
             featured: Boolean(d.featured),
             published: Boolean(d.published),
             order: typeof d.order === 'number' ? d.order : 0,
@@ -366,6 +406,8 @@ export async function saveProfileToFirestore(profile: PortfolioProfile): Promise
       contactEmail: clampString(profile.contactEmail, 160),
       avatarUrl: clampString(sanitizeImageSrc(profile.avatarUrl), 250000),
       githubAccounts: clampArray(profile.githubAccounts, 10, 300),
+      aiDescription: clampString(profile.aiDescription, 500),
+      aiInstructions: clampString(profile.aiInstructions, 1500),
       updatedAt: serverTimestamp(),
       updatedBy: uid,
     });
@@ -409,6 +451,10 @@ export async function upsertProjectToFirestore(
 ): Promise<void> {
   const id = slugifyId(project.id || project.slug || project.title, 'project');
   const slug = slugifyId(project.slug || project.title, 'project');
+  const { coverUrl, galleryImages } = sanitizeProjectGalleryForStorage(
+    project.galleryImages,
+    project.imageUrl
+  );
   await upsertDocumentWithAudit(
     'projects',
     id,
@@ -423,7 +469,8 @@ export async function upsertProjectToFirestore(
       stack: clampArray(project.stack, 20, 80),
       liveUrl: clampString(project.liveUrl, 500),
       repoUrl: clampString(project.repoUrl, 500),
-      imageUrl: clampString(sanitizeImageSrc(project.imageUrl), 350000),
+      imageUrl: coverUrl,
+      galleryImages,
       featured: Boolean(project.featured),
       published: Boolean(project.published),
       order: Math.max(0, Math.min(10000, Math.round(project.order))),
@@ -526,6 +573,10 @@ export async function seedAllPortfolioToFirestore(data: PortfolioData): Promise<
   await saveProfileToFirestore(data.profile);
 
   for (const proj of data.projects) {
+    const { coverUrl, galleryImages } = sanitizeProjectGalleryForStorage(
+      proj.galleryImages,
+      proj.imageUrl
+    );
     await setDoc(doc(database, 'projects', slugifyId(proj.id, 'project')), {
       title: clampString(proj.title, 160),
       slug: slugifyId(proj.slug || proj.title, 'project'),
@@ -537,7 +588,8 @@ export async function seedAllPortfolioToFirestore(data: PortfolioData): Promise<
       stack: clampArray(proj.stack, 20, 80),
       liveUrl: clampString(proj.liveUrl, 500),
       repoUrl: clampString(proj.repoUrl, 500),
-      imageUrl: clampString(sanitizeImageSrc(proj.imageUrl), 350000),
+      imageUrl: coverUrl,
+      galleryImages,
       featured: Boolean(proj.featured),
       published: Boolean(proj.published),
       order: proj.order,
@@ -605,7 +657,8 @@ export async function seedAllPortfolioToFirestore(data: PortfolioData): Promise<
 
 export async function uploadPortfolioImage(
   file: File,
-  folder: 'profile' | 'projects'
+  folder: 'profile' | 'projects',
+  maxCharsOverride?: number
 ): Promise<string> {
   if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
     throw new Error('Only PNG, JPG, WebP, or GIF image files are supported.');
@@ -614,8 +667,8 @@ export async function uploadPortfolioImage(
     throw new Error('Image must be smaller than 10 MB.');
   }
 
-  const maxDimension = folder === 'profile' ? 360 : 960;
-  const maxChars = folder === 'profile' ? 240000 : 340000;
+  const maxDimension = folder === 'profile' ? 360 : 840;
+  const maxChars = maxCharsOverride ?? (folder === 'profile' ? 240000 : 120000);
 
   if (isFirebaseConfigured && storage && auth?.currentUser) {
     try {
@@ -644,9 +697,12 @@ export async function uploadPortfolioImage(
     }
   }
 
-  let dataUrl = await compressImageToDataUrl(file, maxDimension, 0.82);
+  let dataUrl = await compressImageToDataUrl(file, maxDimension, 0.78);
   if (dataUrl.length > maxChars) {
-    dataUrl = await compressImageToDataUrl(file, Math.round(maxDimension * 0.75), 0.7);
+    dataUrl = await compressImageToDataUrl(file, Math.round(maxDimension * 0.72), 0.66);
+  }
+  if (dataUrl.length > maxChars) {
+    dataUrl = await compressImageToDataUrl(file, Math.round(maxDimension * 0.55), 0.55);
   }
   if (dataUrl.length > maxChars) {
     throw new Error('Image is still too large after compression. Please pick a smaller image.');

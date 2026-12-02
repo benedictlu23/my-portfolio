@@ -11,6 +11,8 @@ export interface PortfolioProfile {
   contactEmail?: string;
   avatarUrl?: string;
   githubAccounts: string[];
+  aiDescription?: string;
+  aiInstructions?: string;
 }
 
 export interface PortfolioProject {
@@ -26,6 +28,7 @@ export interface PortfolioProject {
   liveUrl?: string;
   repoUrl?: string;
   imageUrl?: string;
+  galleryImages?: string[];
   featured: boolean;
   published: boolean;
   order: number;

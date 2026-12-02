@@ -20,13 +20,28 @@ interface AiPortfolioAssistantProps {
 const DEFAULT_RAILWAY_ASSISTANT_URL =
   'https://my-portfolio-production-fbb1960e.up.railway.app/api/assistant';
 
-function resolveAssistantEndpoint(): string {
+export function resolveAssistantEndpoint(): string {
   const configured = (import.meta.env.VITE_ASSISTANT_API_URL || '').trim();
   if (configured) return configured;
   if (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io')) {
     return DEFAULT_RAILWAY_ASSISTANT_URL;
   }
   return '/api/assistant';
+}
+
+function buildCompactPortfolioContext(data: PortfolioData): PortfolioData {
+  return {
+    ...data,
+    profile: {
+      ...data.profile,
+      avatarUrl: data.profile.avatarUrl ? '[configured]' : '',
+    },
+    projects: data.projects.map((p) => ({
+      ...p,
+      imageUrl: p.imageUrl ? '[configured]' : '',
+      galleryImages: undefined,
+    })),
+  };
 }
 
 const STARTER_QUESTIONS = [
@@ -91,7 +106,7 @@ export function AiPortfolioAssistant({
         body: JSON.stringify({
           question: trimmed,
           history: messages.map(({ role, text }) => ({ role, text })),
-          portfolioData,
+          portfolioData: buildCompactPortfolioContext(portfolioData),
         }),
       });
 
@@ -109,7 +124,11 @@ export function AiPortfolioAssistant({
         return;
       }
 
-      const payload = (await response.json()) as { answer?: string; error?: string };
+      const payload = (await response.json()) as {
+        answer?: string;
+        provider?: string;
+        error?: string;
+      };
 
       if (!response.ok || !payload.answer) {
         throw new Error(
@@ -119,7 +138,7 @@ export function AiPortfolioAssistant({
 
       setMessages([
         ...nextHistory,
-        { role: 'model', text: payload.answer, sourceLabel: 'Gemini AI' },
+        { role: 'model', text: payload.answer, sourceLabel: payload.provider || 'Gemini AI' },
       ]);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Request failed.';
@@ -187,9 +206,8 @@ export function AiPortfolioAssistant({
               {messages.length === 0 ? (
                 <div className="space-y-4">
                   <div className="rounded-xl border border-[#E2E5E1] bg-[#F6F7F5] p-3.5 text-xs leading-relaxed text-[#475569] dark:border-[#222725] dark:bg-[#0B0D0E] dark:text-[#94A3B8]">
-                    Ask anything about Benedict&apos;s Laravel ERP migrations, multi-tenant SaaS
-                    builds, LYR Marketing roles, education, or TESDA certifications. Unlisted
-                    details are never guessed.
+                    {portfolioData.profile.aiDescription?.trim() ||
+                      "Ask anything about Benedict's Laravel ERP migrations, multi-tenant SaaS builds, LYR Marketing roles, education, or TESDA certifications. Unlisted details are never guessed."}
                   </div>
 
                   <div className="space-y-2">

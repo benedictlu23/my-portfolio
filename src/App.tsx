@@ -6,7 +6,7 @@ import {
   useScroll,
   useSpring,
 } from 'motion/react';
-import { ArrowRight, ArrowUpRight, Github, Layers, Moon, Sun } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Github, Images, Layers, Moon, Sun } from 'lucide-react';
 import { AdminPortal } from './components/AdminPortal';
 import { AiPortfolioAssistant } from './components/AiPortfolioAssistant';
 import { ProjectBlueprintGraphic } from './components/ProjectBlueprintGraphic';
@@ -14,6 +14,7 @@ import { ProjectDrawer } from './components/ProjectDrawer';
 import { TechLogoMarquee } from './components/TechLogoMarquee';
 import { SEED_PORTFOLIO_DATA } from './data/seedPortfolioData';
 import {
+  getProjectImages,
   sanitizeHttpUrl,
   sanitizeImageSrc,
   subscribeToPortfolio,
@@ -230,14 +231,6 @@ export default function App() {
                 Skills
               </a>
             </nav>
-
-            <button
-              type="button"
-              onClick={() => setIsChatOpen(true)}
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-[#1E4D3B] px-4 text-xs font-medium text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#15382B] whitespace-nowrap shrink-0 dark:bg-[#34D399] dark:text-[#0B0D0E] dark:hover:bg-[#10B981]"
-            >
-              Ask AI
-            </button>
           </div>
         </header>
 
@@ -447,7 +440,8 @@ export default function App() {
                   {visibleProjects.map((project, index) => {
                     const safeRepo = sanitizeHttpUrl(project.repoUrl);
                     const safeLive = sanitizeHttpUrl(project.liveUrl);
-                    const imageSrc = sanitizeImageSrc(project.imageUrl);
+                    const projectImages = getProjectImages(project);
+                    const coverImageSrc = projectImages[0] ?? '';
 
                     return (
                       <motion.article
@@ -463,15 +457,23 @@ export default function App() {
                         <div>
                           <div
                             onClick={() => setActiveProject(project)}
-                            className="cursor-pointer overflow-hidden border-b border-[#E2E5E1] dark:border-[#222725]"
+                            className="relative cursor-pointer overflow-hidden border-b border-[#E2E5E1] dark:border-[#222725]"
                           >
-                            {imageSrc ? (
-                              <img
-                                src={imageSrc}
-                                alt={project.title}
-                                referrerPolicy="no-referrer"
-                                className="h-44 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                              />
+                            {coverImageSrc ? (
+                              <>
+                                <img
+                                  src={coverImageSrc}
+                                  alt={project.title}
+                                  referrerPolicy="no-referrer"
+                                  className="h-44 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                />
+                                {projectImages.length > 1 && (
+                                  <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-black/65 px-2 py-1 font-mono text-[11px] text-white backdrop-blur-xs">
+                                    <Images className="h-3.5 w-3.5" />
+                                    <span>{projectImages.length} photos</span>
+                                  </span>
+                                )}
+                              </>
                             ) : (
                               <div className="transition-transform duration-300 group-hover:scale-[1.02]">
                                 <ProjectBlueprintGraphic

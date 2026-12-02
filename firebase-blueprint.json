@@ -60,6 +60,16 @@
           "type": "array",
           "description": "List of verified GitHub profile URLs (max 10)."
         },
+        "aiDescription": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional welcome description shown inside the AI chat drawer."
+        },
+        "aiInstructions": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Optional persona or guidance instructions appended to the AI assistant prompt."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
@@ -145,7 +155,11 @@
         "imageUrl": {
           "type": "string",
           "maxLength": 350000,
-          "description": "Optional Firebase Storage screenshot URL or compressed image data URL."
+          "description": "Optional Firebase Storage cover screenshot URL or compressed image data URL."
+        },
+        "galleryImages": {
+          "type": "array",
+          "description": "Ordered project gallery image URLs or compressed data URLs (max 6); index 0 is the cover image."
         },
         "featured": {
           "type": "boolean",

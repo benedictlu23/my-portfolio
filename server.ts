@@ -10,6 +10,57 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 
+interface AiGatewayConfig {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+}
+
+function isSafeGatewayBaseUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      host.startsWith('169.254.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return null;
+    }
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+function getAiGatewayConfig(): AiGatewayConfig | null {
+  const apiKey = (process.env.AI_GATEWAY_API_KEY || '').trim();
+  const rawBaseUrl = (process.env.AI_GATEWAY_BASE_URL || '').trim();
+  const model = (process.env.AI_GATEWAY_MODEL || 'gemini-3.5-flash-lite').trim();
+  if (!apiKey || !rawBaseUrl || !model) {
+    return null;
+  }
+  const safeBaseUrl = isSafeGatewayBaseUrl(rawBaseUrl);
+  if (!safeBaseUrl) {
+    console.warn('Ignoring invalid or restricted AI_GATEWAY_BASE_URL.');
+    return null;
+  }
+  return {
+    apiKey,
+    baseUrl: safeBaseUrl,
+    model,
+  };
+}
+
 function getAiClient(): GoogleGenAI | null {
   const apiKey = (
     process.env.GEMINI_API_KEY ||
@@ -30,20 +81,106 @@ function getAiClient(): GoogleGenAI | null {
   });
 }
 
+async function queryAiGateway(
+  gateway: AiGatewayConfig,
+  systemInstruction: string,
+  history: { role: 'user' | 'model'; text: string }[],
+  question: string
+): Promise<string> {
+  const endpoint = gateway.baseUrl.endsWith('/chat/completions')
+    ? gateway.baseUrl
+    : `${gateway.baseUrl}/chat/completions`;
+
+  const messages = [
+    { role: 'system', content: systemInstruction },
+    ...history.map((turn) => ({
+      role: turn.role === 'model' ? 'assistant' : 'user',
+      content: turn.text.slice(0, 2000),
+    })),
+    { role: 'user', content: question },
+  ];
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${gateway.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: gateway.model,
+      messages,
+      stream: false,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throw new Error(
+      `AI Gateway responded with ${response.status}${errorText ? `: ${errorText.slice(0, 200)}` : ''}`
+    );
+  }
+
+  const data = (await response.json()) as {
+    choices?: Array<{
+      message?: { content?: string | Array<{ text?: string }> };
+      text?: string;
+    }>;
+  };
+
+  const firstChoice = data.choices?.[0];
+  const rawContent = firstChoice?.message?.content;
+  if (typeof rawContent === 'string') {
+    return rawContent.trim();
+  }
+  if (Array.isArray(rawContent)) {
+    return rawContent
+      .map((part) => part?.text ?? '')
+      .join('')
+      .trim();
+  }
+  if (typeof firstChoice?.text === 'string') {
+    return firstChoice.text.trim();
+  }
+  return '';
+}
+
 function buildGroundedSystemInstruction(portfolio: PortfolioData): string {
-  const serialized = JSON.stringify(portfolio, null, 2);
-  return [
+  const customDescription = (portfolio.profile?.aiDescription || '').trim().slice(0, 500);
+  const customInstructions = (portfolio.profile?.aiInstructions || '').trim().slice(0, 1500);
+  const sanitizedPortfolio: PortfolioData = {
+    ...portfolio,
+    profile: {
+      ...portfolio.profile,
+      avatarUrl: portfolio.profile?.avatarUrl ? '[configured]' : '',
+    },
+    projects: (portfolio.projects || []).map((proj) => ({
+      ...proj,
+      imageUrl: proj.imageUrl ? '[configured]' : '',
+      galleryImages: undefined,
+    })),
+  };
+
+  const serialized = JSON.stringify(sanitizedPortfolio, null, 2);
+  const lines = [
     'You are the dedicated portfolio assistant for Benedict Asehan Lu (Benedict A. Lu).',
     'Answer visitor questions strictly and exclusively using the verified JSON portfolio context provided below.',
     'Rules:',
     '1. Only state facts present in the verified portfolio JSON below. Never fabricate companies, dates, metrics, certifications, URLs, or technologies.',
-    '2. If a visitor asks about something not present in the verified portfolio data (e.g., an unmentioned technology, salary expectation, private phone number, or unrelated project), explicitly state that it is not listed in Benedict\'s current portfolio rather than guessing.',
+    "2. If a visitor asks about something not present in the verified portfolio data (e.g., an unmentioned technology, salary expectation, private phone number, or unrelated project), explicitly state that it is not listed in Benedict's current portfolio rather than guessing.",
     '3. Keep answers clear, concise, factual, and grounded in engineering terms.',
     '4. Do not output raw JSON unless the user explicitly requests it; present answers in natural, readable prose or clean bullet points.',
-    '',
-    'VERIFIED PORTFOLIO CONTEXT:',
-    serialized,
-  ].join('\n');
+  ];
+
+  if (customDescription) {
+    lines.push('', 'ASSISTANT INTRODUCTION:', customDescription);
+  }
+  if (customInstructions) {
+    lines.push('', 'CUSTOM ASSISTANT INSTRUCTIONS:', customInstructions);
+  }
+
+  lines.push('', 'VERIFIED PORTFOLIO CONTEXT:', serialized);
+  return lines.join('\n');
 }
 
 async function startServer() {
@@ -68,7 +205,7 @@ async function startServer() {
     res.setHeader('Vary', 'Origin');
     if (requestOrigin && allowedOrigins.has(requestOrigin)) {
       res.setHeader('Access-Control-Allow-Origin', requestOrigin);
-      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     }
     if (req.method === 'OPTIONS') {
@@ -79,13 +216,18 @@ async function startServer() {
   });
 
   app.get('/api/assistant', (_req, res) => {
+    const gateway = getAiGatewayConfig();
+    const ai = getAiClient();
     res.json({
       ok: true,
       endpoint: '/api/assistant',
       method: 'POST',
-      configured: Boolean(getAiClient()),
+      configured: Boolean(gateway || ai),
+      provider: gateway ? 'AI Gateway' : ai ? 'Gemini Direct' : 'Unconfigured',
+      model: gateway ? gateway.model : ai ? 'gemini-4-hydrogen' : null,
+      fallbackAvailable: Boolean(gateway && ai),
       message:
-        'Send a POST request with JSON { question, history, portfolioData } to chat with the Gemini AI assistant.',
+        'Send a POST request with JSON { question, history, portfolioData } to chat with the AI assistant.',
     });
   });
 
@@ -107,11 +249,12 @@ async function startServer() {
         return;
       }
 
+      const gateway = getAiGatewayConfig();
       const ai = getAiClient();
-      if (!ai) {
+      if (!gateway && !ai) {
         res.status(503).json({
           error:
-            'The AI assistant is not configured with a Gemini API key on the server yet. Set GEMINI_API_KEY in your server environment variables.',
+            'The AI assistant is not configured with an AI_GATEWAY_API_KEY or GEMINI_API_KEY on the server yet.',
         });
         return;
       }
@@ -131,61 +274,92 @@ async function startServer() {
 
       const systemInstruction = buildGroundedSystemInstruction(portfolioData as PortfolioData);
 
-      const contents = [
-        ...safeHistory.map((turn) => ({
-          role: turn.role,
-          parts: [{ text: turn.text.slice(0, 2000) }],
-        })),
-        {
-          role: 'user' as const,
-          parts: [{ text: question.trim() }],
-        },
-      ];
-
-      const modelsToTry = [
-        'gemini-4-hydrogen',
-        'gemini-3.1-flash-lite',
-        'gemini-2.5-flash',
-      ] as const;
       let answerText = '';
-      let lastError: unknown = null;
+      let activeProvider = '';
+      let gatewayError: unknown = null;
 
-      for (const modelName of modelsToTry) {
+      if (gateway) {
         try {
-          const response = await ai.models.generateContent({
-            model: modelName,
-            contents,
-            config: {
-              systemInstruction,
-            },
-          });
-          answerText = response.text?.trim() ?? '';
-          if (answerText) break;
-        } catch (err: unknown) {
-          lastError = err;
-          const msg = err instanceof Error ? err.message : String(err);
-          const isRetryable =
-            msg.includes('503') ||
-            msg.includes('UNAVAILABLE') ||
-            msg.includes('429') ||
-            msg.includes('RESOURCE_EXHAUSTED') ||
-            msg.includes('404') ||
-            msg.includes('NOT_FOUND');
-          if (!isRetryable) {
-            throw err;
+          answerText = await queryAiGateway(
+            gateway,
+            systemInstruction,
+            safeHistory,
+            question.trim()
+          );
+          if (answerText) {
+            activeProvider = `AI Gateway (${gateway.model})`;
           }
+        } catch (err) {
+          gatewayError = err;
+          console.warn(
+            'AI Gateway request failed:',
+            err instanceof Error ? err.message : String(err)
+          );
         }
       }
 
-      if (!answerText) {
-        if (lastError) {
+      if (!answerText && ai) {
+        const contents = [
+          ...safeHistory.map((turn) => ({
+            role: turn.role,
+            parts: [{ text: turn.text.slice(0, 2000) }],
+          })),
+          {
+            role: 'user' as const,
+            parts: [{ text: question.trim() }],
+          },
+        ];
+
+        const modelsToTry = [
+          'gemini-4-hydrogen',
+          'gemini-3.1-flash-lite',
+          'gemini-2.5-flash',
+        ] as const;
+        let lastError: unknown = null;
+
+        for (const modelName of modelsToTry) {
+          try {
+            const response = await ai.models.generateContent({
+              model: modelName,
+              contents,
+              config: {
+                systemInstruction,
+              },
+            });
+            answerText = response.text?.trim() ?? '';
+            if (answerText) {
+              activeProvider = 'Gemini AI';
+              break;
+            }
+          } catch (err: unknown) {
+            lastError = err;
+            const msg = err instanceof Error ? err.message : String(err);
+            const isRetryable =
+              msg.includes('503') ||
+              msg.includes('UNAVAILABLE') ||
+              msg.includes('429') ||
+              msg.includes('RESOURCE_EXHAUSTED') ||
+              msg.includes('404') ||
+              msg.includes('NOT_FOUND');
+            if (!isRetryable) {
+              throw err;
+            }
+          }
+        }
+
+        if (!answerText && lastError) {
           throw lastError;
         }
+      } else if (!answerText && gatewayError) {
+        throw gatewayError;
+      }
+
+      if (!answerText) {
         res.status(502).json({ error: 'No response returned from the assistant model.' });
         return;
       }
 
-      res.json({ answer: answerText });
+      res.json({ answer: answerText, provider: activeProvider || 'AI Assistant' });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unable to process assistant request.';
       console.error('Assistant API error:', message);
