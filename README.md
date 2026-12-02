@@ -46,7 +46,20 @@ firebase deploy --only firestore:rules,storage
 
 4. If deploying Storage image uploads from custom domains, configure Storage CORS with `gsutil cors set cors.json gs://<your-bucket>`.
 
-## Production Build
+## Production Build & Deployment
+
+### GitHub Pages (Recommended for Git Repo)
+
+GitHub Pages' *"Deploy from a branch"* option serves raw files without compiling Vite/TypeScript, which causes `/src/main.tsx` to fail and show a blank page. This repository includes `.github/workflows/deploy-pages.yml` to build `dist/` automatically:
+
+1. Push your repository to `main`.
+2. Open **GitHub Repository → Settings → Pages**.
+3. Under **Build and deployment → Source**, choose **GitHub Actions** (instead of *Deploy from a branch*).
+4. If using Firebase Auth on your `*.github.io` URL, add your GitHub Pages domain under **Firebase Console → Authentication → Settings → Authorized domains**.
+
+Note: GitHub Pages hosts static files only, so the server-side `/api/assistant` Gemini endpoint requires a Node/full-stack host (such as Cloud Run, Render, or Railway).
+
+### Full-Stack Node Server
 
 ```bash
 npm run build

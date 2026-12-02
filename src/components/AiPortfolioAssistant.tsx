@@ -79,6 +79,13 @@ export function AiPortfolioAssistant({
         }),
       });
 
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          'The live AI assistant requires the Node server (/api/assistant) and is unavailable on static-only hosting like GitHub Pages.'
+        );
+      }
+
       const payload = (await response.json()) as { answer?: string; error?: string };
 
       if (!response.ok || !payload.answer) {
