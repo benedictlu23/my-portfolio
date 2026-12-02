@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AnimatePresence,
   MotionConfig,
@@ -18,6 +18,7 @@ import {
 import { AdminPortal } from './components/AdminPortal';
 import { AiPortfolioAssistant } from './components/AiPortfolioAssistant';
 import { CartoonBotBackdrop } from './components/CartoonBotBackdrop';
+import { PortfolioSkeleton } from './components/PortfolioSkeleton';
 import { ProjectBlueprintGraphic } from './components/ProjectBlueprintGraphic';
 import { ProjectDrawer } from './components/ProjectDrawer';
 import { TechLogoMarquee } from './components/TechLogoMarquee';
@@ -76,6 +77,7 @@ export default function App() {
 
   const [remotePortfolio, setRemotePortfolio] = useState<PortfolioData>(SEED_PORTFOLIO_DATA);
   const [hasRemoteRecords, setHasRemoteRecords] = useState(false);
+  const [isPortfolioLoading, setIsPortfolioLoading] = useState(true);
   const [localOverride, setLocalOverride] = useState<PortfolioData | null>(null);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
 
@@ -86,6 +88,8 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(() => checkSecretAdminTrigger());
   const [isProfileHovered, setIsProfileHovered] = useState<boolean>(false);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState<boolean>(false);
+  const [avatarImageLoaded, setAvatarImageLoaded] = useState<boolean>(false);
+  const avatarImgRef = useRef<HTMLImageElement | null>(null);
 
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -106,10 +110,16 @@ export default function App() {
   }, [darkMode]);
 
   useEffect(() => {
-    const unsub = subscribeToPortfolio(isAdminAuthenticated, (data, hasRemote) => {
-      setRemotePortfolio(data);
-      setHasRemoteRecords(hasRemote);
-    });
+    const unsub = subscribeToPortfolio(
+      isAdminAuthenticated,
+      (data, hasRemote, isHydrated) => {
+        setRemotePortfolio(data);
+        setHasRemoteRecords(hasRemote);
+        if (isHydrated) {
+          setIsPortfolioLoading(false);
+        }
+      }
+    );
     return () => unsub();
   }, [isAdminAuthenticated]);
 
@@ -185,9 +195,15 @@ export default function App() {
   );
 
   const avatarSource = sanitizeImageSrc(profile.avatarUrl);
+  const showSkeleton = isPortfolioLoading && !localOverride;
 
   useEffect(() => {
     setAvatarLoadFailed(false);
+    if (avatarImgRef.current?.complete && avatarImgRef.current.naturalWidth > 0) {
+      setAvatarImageLoaded(true);
+    } else {
+      setAvatarImageLoaded(false);
+    }
   }, [avatarSource]);
 
   return (
@@ -254,78 +270,97 @@ export default function App() {
         </header>
 
         <main id="top" className="mx-auto max-w-[1200px] px-5 sm:px-6">
-          {/* Editorial Architectural Split Hero */}
-          <section className="pt-7 pb-12 sm:py-12 lg:py-16">
-            <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.04, ease: EASE_CURVE }}
-                className="flex flex-col justify-between py-0.5 lg:col-span-6"
-              >
-                <div>
-                  <p className="mb-3.5 font-mono text-xs text-[#64748B] dark:text-[#94A3B8] sm:mb-5">
-                    <span className="font-medium text-[#1E4D3B] dark:text-[#34D399]">
-                      {profile.location}
-                    </span>
-                    <span className="mx-2" aria-hidden="true">
-                      ·
-                    </span>
-                    <span>{profile.roleTitle}</span>
-                  </p>
-                  <h1 className="font-display text-[clamp(1.95rem,6.2vw,3.7rem)] font-semibold leading-[1.07] tracking-[-0.025em] text-balance">
-                    {profile.headline}
-                  </h1>
-                  <p className="mt-4 max-w-[56ch] text-[15px] leading-[1.68] text-[#475569] dark:text-[#94A3B8] sm:mt-6 sm:text-base">
-                    {profile.bio}
-                  </p>
-                </div>
-
-                <div className="mt-7 grid grid-cols-2 gap-3 sm:mt-10 sm:flex sm:flex-wrap sm:items-center sm:gap-3.5">
-                  <a
-                    href="#work"
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#1E4D3B] px-4 text-xs font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#15382B] whitespace-nowrap shrink-0 dark:bg-[#34D399] dark:text-[#0B0D0E] dark:hover:bg-[#10B981] sm:px-6 sm:text-sm"
+          {showSkeleton ? (
+            <PortfolioSkeleton />
+          ) : (
+            <>
+              {/* Editorial Architectural Split Hero */}
+              <section className="pt-7 pb-12 sm:py-12 lg:py-16">
+                <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
+                  <motion.div
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.04, ease: EASE_CURVE }}
+                    className="flex flex-col justify-center gap-7 py-1 lg:col-span-6 lg:gap-9"
                   >
-                    <span>Explore Work</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setIsChatOpen(true)}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#E2E5E1] bg-white px-4 text-xs font-medium text-[#111315] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E4D3B] hover:text-[#1E4D3B] whitespace-nowrap shrink-0 dark:border-[#222725] dark:bg-[#131618] dark:text-[#F1F5F9] dark:hover:border-[#34D399] dark:hover:text-[#34D399] sm:px-6 sm:text-sm"
-                  >
-                    <span>Ask About Me</span>
-                  </button>
-                </div>
-              </motion.div>
-
-              <motion.aside
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.12, ease: EASE_CURVE }}
-                onMouseEnter={() => setIsProfileHovered(true)}
-                onMouseLeave={() => setIsProfileHovered(false)}
-                className="group relative flex min-h-[320px] overflow-hidden rounded-3xl border border-[#E2E5E1] bg-[#ECEFE9] pt-13 pr-6 pb-4 pl-4 transition-colors duration-200 hover:border-[#1E4D3B]/40 dark:border-[#222725] dark:bg-[#121615] dark:hover:border-[#34D399]/35 sm:min-h-[440px] sm:pt-18 sm:pr-11 sm:pb-6 sm:pl-6 lg:col-span-6 lg:min-h-[490px]"
-              >
-                <CartoonBotBackdrop isHovered={isProfileHovered} />
-
-                <div className="relative z-10 w-full overflow-hidden rounded-2xl border border-white/80 bg-[#131618] shadow-[0_24px_48px_-20px_rgba(17,19,21,0.35)] dark:border-[#222725] dark:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.85)]">
-                  {avatarSource && !avatarLoadFailed ? (
-                    <img
-                      src={avatarSource}
-                      alt={profile.fullName}
-                      referrerPolicy="no-referrer"
-                      onError={() => setAvatarLoadFailed(true)}
-                      className="h-[270px] w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02] sm:h-[380px] lg:h-full"
-                    />
-                  ) : (
-                    <div
-                      aria-label={profile.fullName}
-                      className="flex h-[270px] w-full items-center justify-center bg-gradient-to-br from-[#1E4D3B] to-[#133528] font-display text-6xl font-semibold tracking-tight text-white transition-transform duration-300 group-hover:scale-[1.02] dark:from-[#1B4334] dark:to-[#0F241C] sm:h-[380px] lg:h-full sm:text-7xl"
-                    >
-                      {getInitials(profile.fullName)}
+                    <div>
+                      <p className="mb-3.5 font-mono text-xs text-[#64748B] dark:text-[#94A3B8] sm:mb-4">
+                        <span className="font-medium text-[#1E4D3B] dark:text-[#34D399]">
+                          {profile.location}
+                        </span>
+                        <span className="mx-2" aria-hidden="true">
+                          ·
+                        </span>
+                        <span>{profile.roleTitle}</span>
+                      </p>
+                      <h1 className="font-display text-[clamp(1.75rem,3.05vw,2.85rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-[#111315] text-balance dark:text-[#F8FAFC]">
+                        {profile.headline}
+                      </h1>
+                      <p className="mt-4 max-w-[52ch] text-[15px] leading-[1.68] text-[#475569] dark:text-[#94A3B8] sm:mt-5 sm:text-base">
+                        {profile.bio}
+                      </p>
                     </div>
-                  )}
+
+                    <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-3.5">
+                      <a
+                        href="#work"
+                        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#1E4D3B] px-4 text-xs font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#15382B] whitespace-nowrap shrink-0 dark:bg-[#34D399] dark:text-[#0B0D0E] dark:hover:bg-[#10B981] sm:px-6 sm:text-sm"
+                      >
+                        <span>Explore Work</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setIsChatOpen(true)}
+                        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#E2E5E1] bg-white px-4 text-xs font-medium text-[#111315] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E4D3B] hover:text-[#1E4D3B] whitespace-nowrap shrink-0 dark:border-[#222725] dark:bg-[#131618] dark:text-[#F1F5F9] dark:hover:border-[#34D399] dark:hover:text-[#34D399] sm:px-6 sm:text-sm"
+                      >
+                        <span>Ask About Me</span>
+                      </button>
+                    </div>
+                  </motion.div>
+
+                  <motion.aside
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.12, ease: EASE_CURVE }}
+                    onMouseEnter={() => setIsProfileHovered(true)}
+                    onMouseLeave={() => setIsProfileHovered(false)}
+                    className="group relative flex min-h-[320px] overflow-hidden rounded-3xl border border-[#E2E5E1] bg-[#ECEFE9] pt-13 pr-6 pb-4 pl-4 transition-colors duration-200 hover:border-[#1E4D3B]/40 dark:border-[#222725] dark:bg-[#121615] dark:hover:border-[#34D399]/35 sm:min-h-[440px] sm:pt-18 sm:pr-11 sm:pb-6 sm:pl-6 lg:col-span-6 lg:min-h-[490px]"
+                  >
+                    <CartoonBotBackdrop isHovered={isProfileHovered} />
+
+                    <div className="relative z-10 w-full overflow-hidden rounded-2xl border border-white/80 bg-[#131618] shadow-[0_24px_48px_-20px_rgba(17,19,21,0.35)] dark:border-[#222725] dark:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.85)]">
+                      {avatarSource && !avatarLoadFailed ? (
+                        <>
+                          {!avatarImageLoaded && (
+                            <div
+                              aria-hidden="true"
+                              className="absolute inset-0 animate-pulse bg-[#DCE1DC] dark:bg-[#1C2220]"
+                            />
+                          )}
+                          <img
+                            ref={avatarImgRef}
+                            src={avatarSource}
+                            alt={profile.fullName}
+                            referrerPolicy="no-referrer"
+                            onLoad={() => setAvatarImageLoaded(true)}
+                            onError={() => {
+                              setAvatarLoadFailed(true);
+                              setAvatarImageLoaded(true);
+                            }}
+                            className={`h-[270px] w-full object-cover object-top transition-all duration-300 group-hover:scale-[1.02] sm:h-[380px] lg:h-full ${
+                              avatarImageLoaded ? 'opacity-100' : 'opacity-0'
+                            }`}
+                          />
+                        </>
+                      ) : (
+                        <div
+                          aria-label={profile.fullName}
+                          className="flex h-[270px] w-full items-center justify-center bg-gradient-to-br from-[#1E4D3B] to-[#133528] font-display text-6xl font-semibold tracking-tight text-white transition-transform duration-300 group-hover:scale-[1.02] dark:from-[#1B4334] dark:to-[#0F241C] sm:h-[380px] lg:h-full sm:text-7xl"
+                        >
+                          {getInitials(profile.fullName)}
+                        </div>
+                      )}
 
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-5 pt-14 pb-4 sm:px-6 sm:pb-5">
                     <p className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
@@ -871,6 +906,8 @@ export default function App() {
               ))}
             </div>
           </section>
+            </>
+          )}
 
         </main>
 

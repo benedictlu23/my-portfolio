@@ -164,11 +164,11 @@ function sanitizeProjectGalleryForStorage(
 
 export function subscribeToPortfolio(
   includeDrafts: boolean,
-  onData: (data: PortfolioData, hasRemoteRecords: boolean) => void,
+  onData: (data: PortfolioData, hasRemoteRecords: boolean, isHydrated: boolean) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
   if (!isFirebaseConfigured || !db) {
-    onData(SEED_PORTFOLIO_DATA, false);
+    onData(SEED_PORTFOLIO_DATA, false, true);
     return () => {};
   }
 
@@ -178,8 +178,22 @@ export function subscribeToPortfolio(
   let latestCredentials: CredentialItem[] | null = null;
   let latestSkillGroups: SkillGroup[] | null = null;
   let latestAiNotes: AiKnowledgeNote[] | null = null;
+  const settledListeners = new Set<string>();
+  let forceHydrated = false;
+  const hydrationTimer = setTimeout(() => {
+    if (!forceHydrated) {
+      forceHydrated = true;
+      emit();
+    }
+  }, 1800);
+
+  const markSettled = (key: string) => {
+    settledListeners.add(key);
+    emit();
+  };
 
   const emit = () => {
+    const isHydrated = forceHydrated || settledListeners.size >= 5;
     const hasRemote = Boolean(
       latestProfile ||
         (latestProjects && latestProjects.length > 0) ||
@@ -216,13 +230,14 @@ export function subscribeToPortfolio(
           : SEED_PORTFOLIO_DATA.aiKnowledgeNotes,
     };
 
-    onData(merged, hasRemote);
+    onData(merged, hasRemote, isHydrated);
   };
 
-  const reportErr = (err: unknown, op: OperationType, path: string) => {
+  const reportErr = (err: unknown, op: OperationType, path: string, key?: string) => {
     const wrapped = err instanceof Error ? err : new Error(String(err));
     if (onError) onError(wrapped);
     console.warn(`Firestore listener (${op} ${path}):`, wrapped.message);
+    if (key) markSettled(key);
   };
 
   const unsubs: Unsubscribe[] = [];
@@ -250,9 +265,9 @@ export function subscribeToPortfolio(
         } else {
           latestProfile = null;
         }
-        emit();
+        markSettled('profile');
       },
-      (err) => reportErr(err, OperationType.GET, 'portfolio_profile/main')
+      (err) => reportErr(err, OperationType.GET, 'portfolio_profile/main', 'profile')
     )
   );
 
@@ -286,9 +301,9 @@ export function subscribeToPortfolio(
             order: typeof d.order === 'number' ? d.order : 0,
           };
         });
-        emit();
+        markSettled('projects');
       },
-      (err) => reportErr(err, OperationType.LIST, 'projects')
+      (err) => reportErr(err, OperationType.LIST, 'projects', 'projects')
     )
   );
 
@@ -310,9 +325,9 @@ export function subscribeToPortfolio(
             order: typeof d.order === 'number' ? d.order : 0,
           };
         });
-        emit();
+        markSettled('experiences');
       },
-      (err) => reportErr(err, OperationType.LIST, 'experiences')
+      (err) => reportErr(err, OperationType.LIST, 'experiences', 'experiences')
     )
   );
 
@@ -333,9 +348,9 @@ export function subscribeToPortfolio(
             order: typeof d.order === 'number' ? d.order : 0,
           };
         });
-        emit();
+        markSettled('credentials');
       },
-      (err) => reportErr(err, OperationType.LIST, 'credentials')
+      (err) => reportErr(err, OperationType.LIST, 'credentials', 'credentials')
     )
   );
 
@@ -353,9 +368,9 @@ export function subscribeToPortfolio(
             order: typeof d.order === 'number' ? d.order : 0,
           };
         });
-        emit();
+        markSettled('skill_groups');
       },
-      (err) => reportErr(err, OperationType.LIST, 'skill_groups')
+      (err) => reportErr(err, OperationType.LIST, 'skill_groups', 'skill_groups')
     )
   );
 
@@ -380,6 +395,7 @@ export function subscribeToPortfolio(
   );
 
   return () => {
+    clearTimeout(hydrationTimer);
     unsubs.forEach((u) => u());
   };
 }
