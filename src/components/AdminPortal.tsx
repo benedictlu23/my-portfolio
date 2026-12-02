@@ -2263,6 +2263,8 @@ export function AdminPortal({
                       <p className="mt-1.5">AI_GATEWAY_API_KEY=&lt;your-gateway-key&gt;</p>
                       <p>AI_GATEWAY_BASE_URL=&lt;your-gateway-v1-url&gt;</p>
                       <p>AI_GATEWAY_MODEL=gemini-3.5-flash-lite</p>
+                      <p className="mt-1">GROQ_API_KEY=&lt;your-groq-key&gt;</p>
+                      <p>GROQ_MODEL=llama-3.3-70b-versatile</p>
                       <p className="mt-1">GEMINI_API_KEY=&lt;optional-direct-fallback-key&gt;</p>
                     </div>
                   </div>

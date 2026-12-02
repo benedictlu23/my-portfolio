@@ -61,6 +61,19 @@ function getAiGatewayConfig(): AiGatewayConfig | null {
   };
 }
 
+function getGroqConfig(): AiGatewayConfig | null {
+  const apiKey = (process.env.GROQ_API_KEY || process.env.groq_api_key || '').trim();
+  const model = (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim();
+  if (!apiKey) {
+    return null;
+  }
+  return {
+    apiKey,
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model,
+  };
+}
+
 function getAiClient(): GoogleGenAI | null {
   const apiKey = (
     process.env.GEMINI_API_KEY ||
@@ -81,15 +94,16 @@ function getAiClient(): GoogleGenAI | null {
   });
 }
 
-async function queryAiGateway(
-  gateway: AiGatewayConfig,
+async function queryOpenAiCompatibleChat(
+  providerConfig: AiGatewayConfig,
+  providerLabel: string,
   systemInstruction: string,
   history: { role: 'user' | 'model'; text: string }[],
   question: string
 ): Promise<string> {
-  const endpoint = gateway.baseUrl.endsWith('/chat/completions')
-    ? gateway.baseUrl
-    : `${gateway.baseUrl}/chat/completions`;
+  const endpoint = providerConfig.baseUrl.endsWith('/chat/completions')
+    ? providerConfig.baseUrl
+    : `${providerConfig.baseUrl}/chat/completions`;
 
   const messages = [
     { role: 'system', content: systemInstruction },
@@ -104,10 +118,10 @@ async function queryAiGateway(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${gateway.apiKey}`,
+      Authorization: `Bearer ${providerConfig.apiKey}`,
     },
     body: JSON.stringify({
-      model: gateway.model,
+      model: providerConfig.model,
       messages,
       stream: false,
     }),
@@ -117,7 +131,7 @@ async function queryAiGateway(
   if (!response.ok) {
     const errorText = await response.text().catch(() => '');
     throw new Error(
-      `AI Gateway responded with ${response.status}${errorText ? `: ${errorText.slice(0, 200)}` : ''}`
+      `${providerLabel} responded with ${response.status}${errorText ? `: ${errorText.slice(0, 200)}` : ''}`
     );
   }
 
@@ -217,15 +231,23 @@ async function startServer() {
 
   app.get('/api/assistant', (_req, res) => {
     const gateway = getAiGatewayConfig();
+    const groq = getGroqConfig();
     const ai = getAiClient();
+    const configuredCount = [gateway, groq, ai].filter(Boolean).length;
     res.json({
       ok: true,
       endpoint: '/api/assistant',
       method: 'POST',
-      configured: Boolean(gateway || ai),
-      provider: gateway ? 'AI Gateway' : ai ? 'Gemini Direct' : 'Unconfigured',
-      model: gateway ? gateway.model : ai ? 'gemini-4-hydrogen' : null,
-      fallbackAvailable: Boolean(gateway && ai),
+      configured: configuredCount > 0,
+      provider: gateway
+        ? 'AI Gateway'
+        : groq
+          ? 'Groq'
+          : ai
+            ? 'Gemini Direct'
+            : 'Unconfigured',
+      model: gateway ? gateway.model : groq ? groq.model : ai ? 'gemini-4-hydrogen' : null,
+      fallbackAvailable: configuredCount > 1,
       message:
         'Send a POST request with JSON { question, history, portfolioData } to chat with the AI assistant.',
     });
@@ -250,11 +272,12 @@ async function startServer() {
       }
 
       const gateway = getAiGatewayConfig();
+      const groq = getGroqConfig();
       const ai = getAiClient();
-      if (!gateway && !ai) {
+      if (!gateway && !groq && !ai) {
         res.status(503).json({
           error:
-            'The AI assistant is not configured with an AI_GATEWAY_API_KEY or GEMINI_API_KEY on the server yet.',
+            'The AI assistant is not configured with an AI_GATEWAY_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY on the server yet.',
         });
         return;
       }
@@ -276,12 +299,13 @@ async function startServer() {
 
       let answerText = '';
       let activeProvider = '';
-      let gatewayError: unknown = null;
+      let lastUpstreamError: unknown = null;
 
       if (gateway) {
         try {
-          answerText = await queryAiGateway(
+          answerText = await queryOpenAiCompatibleChat(
             gateway,
+            'AI Gateway',
             systemInstruction,
             safeHistory,
             question.trim()
@@ -290,9 +314,30 @@ async function startServer() {
             activeProvider = `AI Gateway (${gateway.model})`;
           }
         } catch (err) {
-          gatewayError = err;
+          lastUpstreamError = err;
           console.warn(
             'AI Gateway request failed:',
+            err instanceof Error ? err.message : String(err)
+          );
+        }
+      }
+
+      if (!answerText && groq) {
+        try {
+          answerText = await queryOpenAiCompatibleChat(
+            groq,
+            'Groq',
+            systemInstruction,
+            safeHistory,
+            question.trim()
+          );
+          if (answerText) {
+            activeProvider = `Groq (${groq.model})`;
+          }
+        } catch (err) {
+          lastUpstreamError = err;
+          console.warn(
+            'Groq request failed:',
             err instanceof Error ? err.message : String(err)
           );
         }
@@ -315,7 +360,7 @@ async function startServer() {
           'gemini-3.1-flash-lite',
           'gemini-2.5-flash',
         ] as const;
-        let lastError: unknown = null;
+        let geminiError: unknown = null;
 
         for (const modelName of modelsToTry) {
           try {
@@ -332,7 +377,7 @@ async function startServer() {
               break;
             }
           } catch (err: unknown) {
-            lastError = err;
+            geminiError = err;
             const msg = err instanceof Error ? err.message : String(err);
             const isRetryable =
               msg.includes('503') ||
@@ -347,11 +392,13 @@ async function startServer() {
           }
         }
 
-        if (!answerText && lastError) {
-          throw lastError;
+        if (!answerText && geminiError) {
+          lastUpstreamError = geminiError;
         }
-      } else if (!answerText && gatewayError) {
-        throw gatewayError;
+      }
+
+      if (!answerText && lastUpstreamError) {
+        throw lastUpstreamError;
       }
 
       if (!answerText) {
