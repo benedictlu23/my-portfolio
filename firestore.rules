@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'benedictlu23@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidStringArray(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll([
+          'fullName', 'displayName', 'roleTitle', 'headline', 'bio',
+          'location', 'githubAccounts', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'displayName', 'roleTitle', 'headline', 'bio',
+          'location', 'origin', 'contactEmail', 'avatarUrl',
+          'githubAccounts', 'updatedAt', 'updatedBy'
+        ])
+        && isValidString(data.fullName, 1, 120)
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.roleTitle, 1, 160)
+        && isValidString(data.headline, 1, 280)
+        && isValidString(data.bio, 1, 1500)
+        && isValidString(data.location, 1, 160)
+        && isValidOptionalString(data, 'origin', 160)
+        && isValidOptionalString(data, 'contactEmail', 160)
+        && isValidOptionalString(data, 'avatarUrl', 1000)
+        && isValidStringArray(data.githubAccounts, 10)
+        && data.updatedAt == request.time
+        && isValidString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'title', 'slug', 'category', 'summary', 'description',
+          'highlights', 'stack', 'featured', 'published', 'order',
+          'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && data.keys().hasOnly([
+          'title', 'slug', 'category', 'summary', 'description',
+          'problemSolved', 'highlights', 'stack', 'liveUrl', 'repoUrl',
+          'imageUrl', 'featured', 'published', 'order',
+          'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.slug, 1, 120)
+        && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.category in ['Full-Stack Web', 'SaaS & Mobile', 'Systems & ERP']
+        && isValidString(data.summary, 1, 500)
+        && isValidString(data.description, 1, 3000)
+        && isValidOptionalString(data, 'problemSolved', 1500)
+        && isValidStringArray(data.highlights, 10)
+        && isValidStringArray(data.stack, 20)
+        && isValidOptionalString(data, 'liveUrl', 500)
+        && isValidOptionalString(data, 'repoUrl', 500)
+        && isValidOptionalString(data, 'imageUrl', 1000)
+        && data.featured is bool
+        && data.published is bool
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && isValidString(data.authorUid, 1, 128);
+    }
+
+    function isValidExperience(data) {
+      return data.keys().hasAll([
+          'role', 'organization', 'period', 'details',
+          'published', 'order', 'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && data.keys().hasOnly([
+          'role', 'organization', 'location', 'period', 'details',
+          'highlights', 'published', 'order', 'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && isValidString(data.role, 1, 140)
+        && isValidString(data.organization, 1, 160)
+        && isValidOptionalString(data, 'location', 140)
+        && isValidString(data.period, 1, 100)
+        && isValidString(data.details, 1, 1500)
+        && (!('highlights' in data) || isValidStringArray(data.highlights, 10))
+        && data.published is bool
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && isValidString(data.authorUid, 1, 128);
+    }
+
+    function isValidCredential(data) {
+      return data.keys().hasAll([
+          'title', 'issuer', 'period', 'kind',
+          'published', 'order', 'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && data.keys().hasOnly([
+          'title', 'issuer', 'period', 'details', 'kind',
+          'published', 'order', 'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && isValidString(data.title, 1, 180)
+        && isValidString(data.issuer, 1, 200)
+        && isValidString(data.period, 1, 80)
+        && isValidOptionalString(data, 'details', 800)
+        && data.kind in ['Education', 'Certification']
+        && data.published is bool
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && isValidString(data.authorUid, 1, 128);
+    }
+
+    function isValidSkillGroup(data) {
+      return data.keys().hasAll([
+          'category', 'items', 'published', 'order',
+          'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && data.keys().hasOnly([
+          'category', 'items', 'published', 'order',
+          'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && isValidString(data.category, 1, 120)
+        && isValidStringArray(data.items, 30)
+        && data.published is bool
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && isValidString(data.authorUid, 1, 128);
+    }
+
+    function isValidAiNote(data) {
+      return data.keys().hasAll([
+          'topic', 'answer', 'published', 'order',
+          'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && data.keys().hasOnly([
+          'topic', 'answer', 'published', 'order',
+          'createdAt', 'updatedAt', 'authorUid'
+        ])
+        && isValidString(data.topic, 1, 160)
+        && isValidString(data.answer, 1, 1500)
+        && data.published is bool
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && isValidString(data.authorUid, 1, 128);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    match /portfolio_profile/{profileId} {
+      allow get: if isValidId(profileId) && profileId == 'main';
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidId(profileId) && profileId == 'main' && isValidProfile(incoming()) && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(profileId) && profileId == 'main' && isValidProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'displayName', 'roleTitle', 'headline', 'bio',
+          'location', 'origin', 'contactEmail', 'avatarUrl',
+          'githubAccounts', 'updatedAt', 'updatedBy'
+        ]) && isAdmin();
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isVerifiedUser() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().authorUid == request.auth.uid
+        && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().authorUid == existing().authorUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slug', 'category', 'summary', 'description',
+          'problemSolved', 'highlights', 'stack', 'liveUrl', 'repoUrl',
+          'imageUrl', 'featured', 'published', 'order', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(projectId) && isAdmin();
+    }
+
+    match /experiences/{experienceId} {
+      allow get: if isValidId(experienceId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isVerifiedUser() && isValidId(experienceId) && isValidExperience(incoming())
+        && incoming().createdAt == request.time
+        && incoming().authorUid == request.auth.uid
+        && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(experienceId) && isValidExperience(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().authorUid == existing().authorUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'role', 'organization', 'location', 'period', 'details',
+          'highlights', 'published', 'order', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(experienceId) && isAdmin();
+    }
+
+    match /credentials/{credentialId} {
+      allow get: if isValidId(credentialId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isVerifiedUser() && isValidId(credentialId) && isValidCredential(incoming())
+        && incoming().createdAt == request.time
+        && incoming().authorUid == request.auth.uid
+        && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(credentialId) && isValidCredential(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().authorUid == existing().authorUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'issuer', 'period', 'details', 'kind',
+          'published', 'order', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(credentialId) && isAdmin();
+    }
+
+    match /skill_groups/{groupId} {
+      allow get: if isValidId(groupId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isVerifiedUser() && isValidId(groupId) && isValidSkillGroup(incoming())
+        && incoming().createdAt == request.time
+        && incoming().authorUid == request.auth.uid
+        && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(groupId) && isValidSkillGroup(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().authorUid == existing().authorUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'items', 'published', 'order', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(groupId) && isAdmin();
+    }
+
+    match /ai_notes/{noteId} {
+      allow get: if isValidId(noteId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isVerifiedUser() && isValidId(noteId) && isValidAiNote(incoming())
+        && incoming().createdAt == request.time
+        && incoming().authorUid == request.auth.uid
+        && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(noteId) && isValidAiNote(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().authorUid == existing().authorUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'topic', 'answer', 'published', 'order', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(noteId) && isAdmin();
+    }
+  }
+}

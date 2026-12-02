@@ -1,0 +1,446 @@
+{
+  "entities": {
+    "PortfolioProfile": {
+      "title": "Portfolio Profile",
+      "description": "Public profile, hero copy, and external links for Benedict Asehan Lu's portfolio.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Full legal name displayed in footer and credentials."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Editorial display name shown in header and hero."
+        },
+        "roleTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Current professional role title."
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280,
+          "description": "Primary hero headline."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "description": "Editorial bio summary."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Current location."
+        },
+        "origin": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Origin city."
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional public contact email address."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional Firebase Storage URL for profile photo."
+        },
+        "githubAccounts": {
+          "type": "array",
+          "description": "List of verified GitHub profile URLs (max 10)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who updated this profile."
+        }
+      },
+      "required": [
+        "fullName",
+        "displayName",
+        "roleTitle",
+        "headline",
+        "bio",
+        "location",
+        "githubAccounts",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "PortfolioProject": {
+      "title": "Portfolio Project",
+      "description": "A software project featured in the portfolio.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Project title."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "URL-safe identifier."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Full-Stack Web", "SaaS & Mobile", "Systems & ERP"],
+          "description": "Project category."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Short project summary."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Full project description."
+        },
+        "problemSolved": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Optional problem and architectural context."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Key technical highlights (max 10)."
+        },
+        "stack": {
+          "type": "array",
+          "description": "Technology stack tags (max 20)."
+        },
+        "liveUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional live URL."
+        },
+        "repoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional GitHub repository URL."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional Firebase Storage screenshot URL."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the project is highlighted as featured."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the project is publicly visible."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort index."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the creator admin."
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "category",
+        "summary",
+        "description",
+        "highlights",
+        "stack",
+        "featured",
+        "published",
+        "order",
+        "createdAt",
+        "updatedAt",
+        "authorUid"
+      ]
+    },
+    "WorkExperience": {
+      "title": "Work Experience",
+      "description": "A verified work history entry.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "period": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "highlights": {
+          "type": "array"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "role",
+        "organization",
+        "period",
+        "details",
+        "published",
+        "order",
+        "createdAt",
+        "updatedAt",
+        "authorUid"
+      ]
+    },
+    "CredentialItem": {
+      "title": "Education or Certification Credential",
+      "description": "Academic degree, student org membership, or TESDA National Certification.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "period": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["Education", "Certification"]
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "title",
+        "issuer",
+        "period",
+        "kind",
+        "published",
+        "order",
+        "createdAt",
+        "updatedAt",
+        "authorUid"
+      ]
+    },
+    "SkillGroup": {
+      "title": "Skill Category Group",
+      "description": "Categorized technical and operational skills.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "items": {
+          "type": "array"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "category",
+        "items",
+        "published",
+        "order",
+        "createdAt",
+        "updatedAt",
+        "authorUid"
+      ]
+    },
+    "AiKnowledgeNote": {
+      "title": "AI Assistant Knowledge Supplement",
+      "description": "Verified Q&A notes added by admin to keep the AI assistant grounded on updates.",
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "topic",
+        "answer",
+        "published",
+        "order",
+        "createdAt",
+        "updatedAt",
+        "authorUid"
+      ]
+    }
+  },
+  "firestore": {
+    "/portfolio_profile/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioProfile"
+      },
+      "description": "Primary profile document ('main') for the portfolio."
+    },
+    "/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/PortfolioProject"
+      },
+      "description": "Portfolio project items."
+    },
+    "/experiences/{experienceId}": {
+      "schema": {
+        "$ref": "#/entities/WorkExperience"
+      },
+      "description": "Work experience records."
+    },
+    "/credentials/{credentialId}": {
+      "schema": {
+        "$ref": "#/entities/CredentialItem"
+      },
+      "description": "Education and TESDA certification records."
+    },
+    "/skill_groups/{groupId}": {
+      "schema": {
+        "$ref": "#/entities/SkillGroup"
+      },
+      "description": "Grouped technical skill lists."
+    },
+    "/ai_notes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/AiKnowledgeNote"
+      },
+      "description": "Admin-managed verified knowledge notes for the AI portfolio assistant."
+    }
+  }
+}
