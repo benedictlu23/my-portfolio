@@ -64,7 +64,7 @@ service cloud.firestore {
         && isValidString(data.location, 1, 160)
         && isValidOptionalString(data, 'origin', 160)
         && isValidOptionalString(data, 'contactEmail', 160)
-        && isValidOptionalString(data, 'avatarUrl', 1000)
+        && isValidOptionalString(data, 'avatarUrl', 250000)
         && isValidStringArray(data.githubAccounts, 10)
         && data.updatedAt == request.time
         && isValidString(data.updatedBy, 1, 128)
@@ -94,7 +94,7 @@ service cloud.firestore {
         && isValidStringArray(data.stack, 20)
         && isValidOptionalString(data, 'liveUrl', 500)
         && isValidOptionalString(data, 'repoUrl', 500)
-        && isValidOptionalString(data, 'imageUrl', 1000)
+        && isValidOptionalString(data, 'imageUrl', 350000)
         && data.featured is bool
         && data.published is bool
         && data.order is int

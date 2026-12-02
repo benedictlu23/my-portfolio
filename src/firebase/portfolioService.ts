@@ -14,6 +14,7 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { auth, db, isFirebaseConfigured, storage } from './config';
 import { SEED_PORTFOLIO_DATA } from '../data/seedPortfolioData';
+import { compressImageToDataUrl } from '../utils/imageProcessor';
 import type {
   AiKnowledgeNote,
   CredentialItem,
@@ -97,6 +98,8 @@ export function slugifyId(input: string, fallbackPrefix = 'item'): string {
   return cleaned || `${fallbackPrefix}-${Date.now()}`;
 }
 
+const SAFE_RASTER_DATA_URL_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
 export function sanitizeHttpUrl(url?: string): string {
   if (!url) return '';
   const trimmed = url.trim();
@@ -110,6 +113,16 @@ export function sanitizeHttpUrl(url?: string): string {
   } catch {
     return '';
   }
+}
+
+export function sanitizeImageSrc(url?: string): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (SAFE_RASTER_DATA_URL_RE.test(trimmed)) {
+    return trimmed;
+  }
+  return sanitizeHttpUrl(trimmed);
 }
 
 export function subscribeToPortfolio(
@@ -351,7 +364,7 @@ export async function saveProfileToFirestore(profile: PortfolioProfile): Promise
       location: clampString(profile.location, 160),
       origin: clampString(profile.origin, 160),
       contactEmail: clampString(profile.contactEmail, 160),
-      avatarUrl: clampString(profile.avatarUrl, 1000),
+      avatarUrl: clampString(sanitizeImageSrc(profile.avatarUrl), 250000),
       githubAccounts: clampArray(profile.githubAccounts, 10, 300),
       updatedAt: serverTimestamp(),
       updatedBy: uid,
@@ -410,7 +423,7 @@ export async function upsertProjectToFirestore(
       stack: clampArray(project.stack, 20, 80),
       liveUrl: clampString(project.liveUrl, 500),
       repoUrl: clampString(project.repoUrl, 500),
-      imageUrl: clampString(project.imageUrl, 1000),
+      imageUrl: clampString(sanitizeImageSrc(project.imageUrl), 350000),
       featured: Boolean(project.featured),
       published: Boolean(project.published),
       order: Math.max(0, Math.min(10000, Math.round(project.order))),
@@ -524,7 +537,7 @@ export async function seedAllPortfolioToFirestore(data: PortfolioData): Promise<
       stack: clampArray(proj.stack, 20, 80),
       liveUrl: clampString(proj.liveUrl, 500),
       repoUrl: clampString(proj.repoUrl, 500),
-      imageUrl: clampString(proj.imageUrl, 1000),
+      imageUrl: clampString(sanitizeImageSrc(proj.imageUrl), 350000),
       featured: Boolean(proj.featured),
       published: Boolean(proj.published),
       order: proj.order,
@@ -594,19 +607,49 @@ export async function uploadPortfolioImage(
   file: File,
   folder: 'profile' | 'projects'
 ): Promise<string> {
-  if (!isFirebaseConfigured || !storage) {
-    throw new Error('Firebase Storage is not configured.');
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+    throw new Error('Only PNG, JPG, WebP, or GIF image files are supported.');
   }
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Only image files are supported.');
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Image must be smaller than 5 MB.');
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('Image must be smaller than 10 MB.');
   }
 
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 64);
-  const path = `portfolio/${folder}/${Date.now()}-${safeName}`;
-  const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  return getDownloadURL(storageRef);
+  const maxDimension = folder === 'profile' ? 360 : 960;
+  const maxChars = folder === 'profile' ? 240000 : 340000;
+
+  if (isFirebaseConfigured && storage && auth?.currentUser) {
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 64);
+      const path = `portfolio/${folder}/${Date.now()}-${safeName}`;
+      const storageRef = ref(storage, path);
+
+      const uploadTask = (async () => {
+        await uploadBytes(storageRef, file, { contentType: file.type });
+        return getDownloadURL(storageRef);
+      })();
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('Storage upload timed out.')), 4500);
+      });
+
+      const downloadUrl = await Promise.race([uploadTask, timeoutPromise]);
+      if (downloadUrl) {
+        return downloadUrl;
+      }
+    } catch (storageErr) {
+      console.warn(
+        'Firebase Storage unavailable or unauthorized; compressing image for direct storage.',
+        storageErr
+      );
+    }
+  }
+
+  let dataUrl = await compressImageToDataUrl(file, maxDimension, 0.82);
+  if (dataUrl.length > maxChars) {
+    dataUrl = await compressImageToDataUrl(file, Math.round(maxDimension * 0.75), 0.7);
+  }
+  if (dataUrl.length > maxChars) {
+    throw new Error('Image is still too large after compression. Please pick a smaller image.');
+  }
+  return dataUrl;
 }

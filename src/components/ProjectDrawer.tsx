@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpRight, Github, X } from 'lucide-react';
-import { sanitizeHttpUrl } from '../firebase/portfolioService';
+import { sanitizeHttpUrl, sanitizeImageSrc } from '../firebase/portfolioService';
 import type { PortfolioProject } from '../types/portfolio';
 import { ProjectBlueprintGraphic } from './ProjectBlueprintGraphic';
 
@@ -24,9 +24,7 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
 
   const safeRepoUrl = project ? sanitizeHttpUrl(project.repoUrl) : '';
   const safeLiveUrl = project ? sanitizeHttpUrl(project.liveUrl) : '';
-  const safeImageUrl = project ? sanitizeHttpUrl(project.imageUrl) : '';
-  const imageSrc =
-    safeImageUrl || (project?.imageUrl?.startsWith('data:image/') ? project.imageUrl : '');
+  const imageSrc = project ? sanitizeImageSrc(project.imageUrl) : '';
 
   return (
     <AnimatePresence>

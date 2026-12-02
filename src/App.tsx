@@ -13,7 +13,11 @@ import { ProjectBlueprintGraphic } from './components/ProjectBlueprintGraphic';
 import { ProjectDrawer } from './components/ProjectDrawer';
 import { TechLogoMarquee } from './components/TechLogoMarquee';
 import { SEED_PORTFOLIO_DATA } from './data/seedPortfolioData';
-import { sanitizeHttpUrl, subscribeToPortfolio } from './firebase/portfolioService';
+import {
+  sanitizeHttpUrl,
+  sanitizeImageSrc,
+  subscribeToPortfolio,
+} from './firebase/portfolioService';
 import type { PortfolioData, PortfolioProject, ProjectCategory } from './types/portfolio';
 
 type FilterOption = 'All' | ProjectCategory;
@@ -176,9 +180,7 @@ export default function App() {
     ? `${educationItems[0].title} · ${educationItems[0].issuer}`
     : '';
 
-  const safeAvatarUrl = sanitizeHttpUrl(profile.avatarUrl);
-  const avatarSource =
-    safeAvatarUrl || (profile.avatarUrl?.startsWith('data:image/') ? profile.avatarUrl : '');
+  const avatarSource = sanitizeImageSrc(profile.avatarUrl);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -445,10 +447,7 @@ export default function App() {
                   {visibleProjects.map((project, index) => {
                     const safeRepo = sanitizeHttpUrl(project.repoUrl);
                     const safeLive = sanitizeHttpUrl(project.liveUrl);
-                    const safeImage = sanitizeHttpUrl(project.imageUrl);
-                    const imageSrc =
-                      safeImage ||
-                      (project.imageUrl?.startsWith('data:image/') ? project.imageUrl : '');
+                    const imageSrc = sanitizeImageSrc(project.imageUrl);
 
                     return (
                       <motion.article

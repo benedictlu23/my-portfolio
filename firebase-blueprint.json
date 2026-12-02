@@ -53,8 +53,8 @@
         },
         "avatarUrl": {
           "type": "string",
-          "maxLength": 1000,
-          "description": "Optional Firebase Storage URL for profile photo."
+          "maxLength": 250000,
+          "description": "Optional Firebase Storage URL or compressed image data URL for profile photo."
         },
         "githubAccounts": {
           "type": "array",
@@ -144,8 +144,8 @@
         },
         "imageUrl": {
           "type": "string",
-          "maxLength": 1000,
-          "description": "Optional Firebase Storage screenshot URL."
+          "maxLength": 350000,
+          "description": "Optional Firebase Storage screenshot URL or compressed image data URL."
         },
         "featured": {
           "type": "boolean",

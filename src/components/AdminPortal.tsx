@@ -23,6 +23,7 @@ import {
 import { auth, isFirebaseConfigured } from '../firebase/config';
 import {
   deleteCollectionDoc,
+  sanitizeImageSrc,
   saveProfileToFirestore,
   seedAllPortfolioToFirestore,
   slugifyId,
@@ -33,6 +34,7 @@ import {
   upsertProjectToFirestore,
   upsertSkillGroupToFirestore,
 } from '../firebase/portfolioService';
+import { compressImageToDataUrl } from '../utils/imageProcessor';
 import { SEED_PORTFOLIO_DATA } from '../data/seedPortfolioData';
 import type {
   AiKnowledgeNote,
@@ -211,23 +213,28 @@ export function AdminPortal({
 
   const handleAvatarUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setIsSaving(true);
     try {
-      if (isFirebaseConfigured) {
-        const url = await uploadPortfolioImage(file, 'profile');
-        const nextProfile = { ...profileDraft, avatarUrl: url };
-        setProfileDraft(nextProfile);
+      const url =
+        isFirebaseConfigured && user
+          ? await uploadPortfolioImage(file, 'profile')
+          : await compressImageToDataUrl(file, 360, 0.82);
+
+      const nextProfile = { ...profileDraft, avatarUrl: url };
+      setProfileDraft(nextProfile);
+
+      if (isFirebaseConfigured && user) {
         await saveProfileToFirestore(nextProfile);
-        notifySuccess('Profile image uploaded to Firebase Storage and saved.');
+        notifySuccess(
+          url.startsWith('data:image/')
+            ? 'Profile photo optimized and saved to Firestore.'
+            : 'Profile photo uploaded to Firebase Storage and saved.'
+        );
       } else {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const url = typeof reader.result === 'string' ? reader.result : '';
-          setProfileDraft((prev) => ({ ...prev, avatarUrl: url }));
-          notifySuccess('Preview avatar loaded locally (configure Firebase Storage for cloud URLs).');
-        };
-        reader.readAsDataURL(file);
+        onLocalOverride({ ...portfolioData, profile: nextProfile });
+        notifySuccess('Profile photo optimized and applied to Local Preview Mode.');
       }
     } catch (err) {
       notifyError(err);
@@ -238,22 +245,21 @@ export function AdminPortal({
 
   const handleProjectImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !editingProject) return;
     setIsSaving(true);
     try {
-      if (isFirebaseConfigured) {
-        const url = await uploadPortfolioImage(file, 'projects');
-        setEditingProject({ ...editingProject, imageUrl: url });
-        notifySuccess('Project screenshot uploaded to Firebase Storage.');
-      } else {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const url = typeof reader.result === 'string' ? reader.result : '';
-          setEditingProject((prev) => (prev ? { ...prev, imageUrl: url } : null));
-          notifySuccess('Preview image attached locally.');
-        };
-        reader.readAsDataURL(file);
-      }
+      const url =
+        isFirebaseConfigured && user
+          ? await uploadPortfolioImage(file, 'projects')
+          : await compressImageToDataUrl(file, 960, 0.82);
+
+      setEditingProject((prev) => (prev ? { ...prev, imageUrl: url } : null));
+      notifySuccess(
+        url.startsWith('data:image/')
+          ? 'Project screenshot optimized and attached. Click Save Project to keep it.'
+          : 'Project screenshot uploaded to Firebase Storage. Click Save Project to keep it.'
+      );
     } catch (err) {
       notifyError(err);
     } finally {
@@ -934,10 +940,11 @@ export function AdminPortal({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="block font-mono text-xs text-[#57534E] dark:text-[#A8A29E]">
-                        Profile Photo URL
+                        Profile Photo URL or Embedded Image
                       </label>
                       <input
-                        type="url"
+                        type="text"
+                        placeholder="https://... or upload an image file"
                         value={profileDraft.avatarUrl || ''}
                         onChange={(e) =>
                           setProfileDraft({ ...profileDraft, avatarUrl: e.target.value })
@@ -947,18 +954,37 @@ export function AdminPortal({
                     </div>
                     <div>
                       <label className="block font-mono text-xs text-[#57534E] dark:text-[#A8A29E]">
-                        Upload Profile Photo (Firebase Storage)
+                        Upload Profile Photo (Auto-optimized)
                       </label>
-                      <label className="mt-1 inline-flex cursor-pointer items-center gap-2 border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-xs font-medium hover:border-[#1E4D3B] dark:border-[#2A2D2A] dark:bg-[#111211]">
-                        <Upload className="h-3.5 w-3.5" />
-                        <span>Choose Image File</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => void handleAvatarUpload(e)}
-                          className="sr-only"
-                        />
-                      </label>
+                      <div className="mt-1 flex flex-wrap items-center gap-3">
+                        {sanitizeImageSrc(profileDraft.avatarUrl) && (
+                          <img
+                            src={sanitizeImageSrc(profileDraft.avatarUrl)}
+                            alt="Profile preview"
+                            referrerPolicy="no-referrer"
+                            className="h-10 w-10 border border-[#E5E2DC] object-cover dark:border-[#2A2D2A]"
+                          />
+                        )}
+                        <label className="inline-flex cursor-pointer items-center gap-2 border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-xs font-medium hover:border-[#1E4D3B] dark:border-[#2A2D2A] dark:bg-[#111211]">
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>{isSaving ? 'Processing...' : 'Choose Image File'}</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            onChange={(e) => void handleAvatarUpload(e)}
+                            className="sr-only"
+                          />
+                        </label>
+                        {profileDraft.avatarUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setProfileDraft({ ...profileDraft, avatarUrl: '' })}
+                            className="border border-[#E5E2DC] px-2.5 py-2 text-xs text-red-700 hover:border-red-500 dark:border-[#2A2D2A] dark:text-red-400"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -1162,18 +1188,31 @@ export function AdminPortal({
                         </div>
                         <div>
                           <label className="block font-mono text-xs text-[#57534E] dark:text-[#A8A29E]">
-                            Screenshot Upload
+                            Screenshot Upload (Auto-optimized)
                           </label>
-                          <label className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-xs font-medium hover:border-[#1E4D3B] dark:border-[#2A2D2A] dark:bg-[#111211]">
-                            <Upload className="h-3.5 w-3.5" />
-                            <span>Upload Screenshot</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => void handleProjectImageUpload(e)}
-                              className="sr-only"
-                            />
-                          </label>
+                          <div className="mt-1 flex items-center gap-2">
+                            <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 border border-[#E5E2DC] bg-[#F7F6F2] px-3 py-2 text-xs font-medium hover:border-[#1E4D3B] dark:border-[#2A2D2A] dark:bg-[#111211]">
+                              <Upload className="h-3.5 w-3.5" />
+                              <span>{isSaving ? 'Processing...' : 'Upload Screenshot'}</span>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp,image/gif"
+                                onChange={(e) => void handleProjectImageUpload(e)}
+                                className="sr-only"
+                              />
+                            </label>
+                            {sanitizeImageSrc(editingProject.imageUrl) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingProject({ ...editingProject, imageUrl: '' })
+                                }
+                                className="border border-[#E5E2DC] px-2.5 py-2 text-xs text-red-700 hover:border-red-500 dark:border-[#2A2D2A] dark:text-red-400"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
 
