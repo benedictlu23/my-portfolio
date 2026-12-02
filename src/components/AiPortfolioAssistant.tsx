@@ -17,6 +17,18 @@ interface AiPortfolioAssistantProps {
   onClose: () => void;
 }
 
+const DEFAULT_RAILWAY_ASSISTANT_URL =
+  'https://my-portfolio-production-fbb1960e.up.railway.app/api/assistant';
+
+function resolveAssistantEndpoint(): string {
+  const configured = (import.meta.env.VITE_ASSISTANT_API_URL || '').trim();
+  if (configured) return configured;
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io')) {
+    return DEFAULT_RAILWAY_ASSISTANT_URL;
+  }
+  return '/api/assistant';
+}
+
 const STARTER_QUESTIONS = [
   'What legacy systems has Benedict migrated to Laravel?',
   'Tell me about DeskPantry and PawLedger.',
@@ -68,7 +80,7 @@ export function AiPortfolioAssistant({
     setInput('');
     setIsLoading(true);
 
-    const endpoint = import.meta.env.VITE_ASSISTANT_API_URL || '/api/assistant';
+    const endpoint = resolveAssistantEndpoint();
 
     try {
       const response = await fetch(endpoint, {
@@ -105,7 +117,10 @@ export function AiPortfolioAssistant({
         );
       }
 
-      setMessages([...nextHistory, { role: 'model', text: payload.answer }]);
+      setMessages([
+        ...nextHistory,
+        { role: 'model', text: payload.answer, sourceLabel: 'Gemini AI' },
+      ]);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Request failed.';
       setErrorMessage(msg);

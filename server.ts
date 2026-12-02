@@ -11,7 +11,12 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 
 function getAiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (
+    process.env.GEMINI_API_KEY ||
+    process.env.gemini_api_key ||
+    process.env.GOOGLE_API_KEY ||
+    ''
+  ).trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return null;
   }
@@ -51,11 +56,16 @@ async function startServer() {
 
   app.use('/api/assistant', (req, res, next) => {
     const requestOrigin = req.headers.origin;
+    const extraOrigins = (process.env.ALLOWED_ORIGIN || '')
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
     const allowedOrigins = new Set([
       'https://benedictlu23.github.io',
-      process.env.APP_URL || '',
-      process.env.ALLOWED_ORIGIN || '',
+      (process.env.APP_URL || '').trim().replace(/\/+$/, ''),
+      ...extraOrigins,
     ]);
+    res.setHeader('Vary', 'Origin');
     if (requestOrigin && allowedOrigins.has(requestOrigin)) {
       res.setHeader('Access-Control-Allow-Origin', requestOrigin);
       res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -90,7 +100,7 @@ async function startServer() {
       if (!ai) {
         res.status(503).json({
           error:
-            'The AI assistant is not configured with a Gemini API key on the server yet. Add GEMINI_API_KEY in Settings > Secrets.',
+            'The AI assistant is not configured with a Gemini API key on the server yet. Set GEMINI_API_KEY in your server environment variables.',
         });
         return;
       }
@@ -121,33 +131,45 @@ async function startServer() {
         },
       ];
 
+      const modelsToTry = [
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash',
+      ] as const;
       let answerText = '';
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents,
-          config: {
-            systemInstruction,
-          },
-        });
-        answerText = response.text?.trim() ?? '';
-      } catch (primaryErr: unknown) {
-        const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
-        if (msg.includes('404') || msg.includes('NOT_FOUND')) {
-          const fallbackResponse = await ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
+      let lastError: unknown = null;
+
+      for (const modelName of modelsToTry) {
+        try {
+          const response = await ai.models.generateContent({
+            model: modelName,
             contents,
             config: {
               systemInstruction,
             },
           });
-          answerText = fallbackResponse.text?.trim() ?? '';
-        } else {
-          throw primaryErr;
+          answerText = response.text?.trim() ?? '';
+          if (answerText) break;
+        } catch (err: unknown) {
+          lastError = err;
+          const msg = err instanceof Error ? err.message : String(err);
+          const isRetryable =
+            msg.includes('503') ||
+            msg.includes('UNAVAILABLE') ||
+            msg.includes('429') ||
+            msg.includes('RESOURCE_EXHAUSTED') ||
+            msg.includes('404') ||
+            msg.includes('NOT_FOUND');
+          if (!isRetryable) {
+            throw err;
+          }
         }
       }
 
       if (!answerText) {
+        if (lastError) {
+          throw lastError;
+        }
         res.status(502).json({ error: 'No response returned from the assistant model.' });
         return;
       }
