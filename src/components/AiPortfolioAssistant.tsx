@@ -132,7 +132,7 @@ export function AiPortfolioAssistant({
 
       if (!response.ok || !payload.answer) {
         throw new Error(
-          payload.error || 'Unable to reach the portfolio assistant at this moment.'
+          payload.error || 'The AI assistant is temporarily unavailable. Please try again soon.'
         );
       }
 
@@ -141,8 +141,19 @@ export function AiPortfolioAssistant({
         { role: 'model', text: payload.answer, sourceLabel: payload.provider || 'Gemini AI' },
       ]);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Request failed.';
-      setErrorMessage(msg);
+      const raw = err instanceof Error ? err.message.trim() : '';
+      const isRawTechnical =
+        !raw ||
+        raw.startsWith('{') ||
+        raw.length > 160 ||
+        raw.includes('NOT_FOUND') ||
+        raw.includes('Failed to fetch') ||
+        raw.includes('NetworkError');
+      setErrorMessage(
+        isRawTechnical
+          ? 'The AI assistant is temporarily unavailable right now. Please try again in a moment.'
+          : raw
+      );
     } finally {
       setIsLoading(false);
     }
@@ -320,7 +331,7 @@ export function AiPortfolioAssistant({
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-label={isOpen ? 'Close portfolio AI chat' : 'Open portfolio AI chat'}
-        className="inline-flex h-12 items-center gap-2.5 rounded-2xl bg-[#1E4D3B] px-4 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-[#15382B] whitespace-nowrap shrink-0 dark:bg-[#34D399] dark:text-[#0B0D0E] dark:hover:bg-[#10B981]"
+        className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#1E4D3B] px-3.5 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-[#15382B] whitespace-nowrap shrink-0 dark:bg-[#34D399] dark:text-[#0B0D0E] dark:hover:bg-[#10B981] sm:h-11 sm:rounded-2xl sm:px-4"
       >
         {isOpen ? (
           <>

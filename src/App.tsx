@@ -6,9 +6,18 @@ import {
   useScroll,
   useSpring,
 } from 'motion/react';
-import { ArrowRight, ArrowUpRight, Github, Images, Layers, Moon, Sun } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronDown,
+  Github,
+  Images,
+  Moon,
+  Sun,
+} from 'lucide-react';
 import { AdminPortal } from './components/AdminPortal';
 import { AiPortfolioAssistant } from './components/AiPortfolioAssistant';
+import { CartoonBotBackdrop } from './components/CartoonBotBackdrop';
 import { ProjectBlueprintGraphic } from './components/ProjectBlueprintGraphic';
 import { ProjectDrawer } from './components/ProjectDrawer';
 import { TechLogoMarquee } from './components/TechLogoMarquee';
@@ -75,6 +84,8 @@ export default function App() {
   const [selectedExpId, setSelectedExpId] = useState<string>('');
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(() => checkSecretAdminTrigger());
+  const [isProfileHovered, setIsProfileHovered] = useState<boolean>(false);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState<boolean>(false);
 
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -173,15 +184,11 @@ export default function App() {
     [skillGroups]
   );
 
-  const currentRoleSummary = visibleExperiences[0]
-    ? `${visibleExperiences[0].role} · ${visibleExperiences[0].organization}`
-    : profile.roleTitle;
-
-  const primaryEducation = educationItems[0]
-    ? `${educationItems[0].title} · ${educationItems[0].issuer}`
-    : '';
-
   const avatarSource = sanitizeImageSrc(profile.avatarUrl);
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [avatarSource]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -193,11 +200,11 @@ export default function App() {
         />
 
         {/* Strict 3-Zone Top Navigation Bar */}
-        <header className="sticky top-0 z-30 border-b border-[#E2E5E1]/90 bg-[#F6F7F5]/85 backdrop-blur-md dark:border-[#222725]/90 dark:bg-[#0B0D0E]/85">
-          <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-8 px-6 py-4">
+        <header className="sticky top-0 z-30 border-b border-[#E2E5E1]/90 bg-[#F6F7F5]/90 backdrop-blur-md dark:border-[#222725]/90 dark:bg-[#0B0D0E]/90">
+          <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-5 py-3 sm:gap-8 sm:px-6 sm:py-3.5">
             <a
               href="#top"
-              className="font-display text-lg font-semibold tracking-tight text-[#111315] whitespace-nowrap shrink-0 dark:text-[#F1F5F9]"
+              className="font-display text-base font-semibold tracking-tight text-[#111315] whitespace-nowrap shrink-0 dark:text-[#F1F5F9] sm:text-lg"
             >
               {profile.displayName}
             </a>
@@ -231,167 +238,244 @@ export default function App() {
                 Skills
               </a>
             </nav>
-          </div>
-        </header>
 
-        <main id="top" className="mx-auto max-w-[1200px] px-6">
-          {/* Modern Architectural Split Hero */}
-          <section className="py-12 lg:py-20">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease: EASE_CURVE }}
-              className="mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E5E1] pb-4 dark:border-[#222725]"
-            >
-              <p className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
-                <span>{profile.location}</span>
-                <span className="mx-2" aria-hidden="true">
-                  ·
-                </span>
-                <span>{profile.roleTitle}</span>
-              </p>
+            <div className="flex items-center shrink-0">
               <button
                 type="button"
                 onClick={() => setDarkMode((prev) => !prev)}
                 aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-                className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#E2E5E1] bg-white px-3.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#1E4D3B] hover:text-[#111315] whitespace-nowrap shrink-0 dark:border-[#222725] dark:bg-[#131618] dark:text-[#94A3B8] dark:hover:border-[#34D399] dark:hover:text-[#F1F5F9]"
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E2E5E1] bg-white px-3 text-xs font-medium text-[#475569] transition-colors hover:border-[#1E4D3B] hover:text-[#111315] whitespace-nowrap shrink-0 dark:border-[#222725] dark:bg-[#131618] dark:text-[#94A3B8] dark:hover:border-[#34D399] dark:hover:text-[#F1F5F9]"
               >
                 {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
                 <span>{darkMode ? 'Light' : 'Dark'}</span>
               </button>
-            </motion.div>
+            </div>
+          </div>
+        </header>
 
-            <div className="grid items-stretch gap-10 lg:grid-cols-12 lg:gap-12">
+        <main id="top" className="mx-auto max-w-[1200px] px-5 sm:px-6">
+          {/* Editorial Architectural Split Hero */}
+          <section className="pt-7 pb-12 sm:py-12 lg:py-16">
+            <div className="grid items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
               <motion.div
-                initial={{ opacity: 0, y: 18 }}
+                initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, delay: 0.05, ease: EASE_CURVE }}
-                className="flex flex-col justify-between lg:col-span-7"
+                transition={{ duration: 0.5, delay: 0.04, ease: EASE_CURVE }}
+                className="flex flex-col justify-between py-0.5 lg:col-span-6"
               >
                 <div>
-                  <h1 className="font-display text-[clamp(2.35rem,4.3vw,3.85rem)] font-semibold leading-[1.06] tracking-[-0.025em] text-balance">
+                  <p className="mb-3.5 font-mono text-xs text-[#64748B] dark:text-[#94A3B8] sm:mb-5">
+                    <span className="font-medium text-[#1E4D3B] dark:text-[#34D399]">
+                      {profile.location}
+                    </span>
+                    <span className="mx-2" aria-hidden="true">
+                      ·
+                    </span>
+                    <span>{profile.roleTitle}</span>
+                  </p>
+                  <h1 className="font-display text-[clamp(1.95rem,6.2vw,3.7rem)] font-semibold leading-[1.07] tracking-[-0.025em] text-balance">
                     {profile.headline}
                   </h1>
-                  <p className="mt-6 max-w-[62ch] text-base leading-[1.7] text-[#475569] dark:text-[#94A3B8]">
+                  <p className="mt-4 max-w-[56ch] text-[15px] leading-[1.68] text-[#475569] dark:text-[#94A3B8] sm:mt-6 sm:text-base">
                     {profile.bio}
                   </p>
                 </div>
 
-                <div className="mt-10 flex flex-wrap items-center gap-3.5">
+                <div className="mt-7 grid grid-cols-2 gap-3 sm:mt-10 sm:flex sm:flex-wrap sm:items-center sm:gap-3.5">
                   <a
                     href="#work"
-                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1E4D3B] px-6 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#15382B] whitespace-nowrap shrink-0 dark:bg-[#34D399] dark:text-[#0B0D0E] dark:hover:bg-[#10B981]"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#1E4D3B] px-4 text-xs font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#15382B] whitespace-nowrap shrink-0 dark:bg-[#34D399] dark:text-[#0B0D0E] dark:hover:bg-[#10B981] sm:px-6 sm:text-sm"
                   >
-                    <span>Explore Projects</span>
+                    <span>Explore Work</span>
                     <ArrowRight className="h-4 w-4" />
                   </a>
                   <button
                     type="button"
                     onClick={() => setIsChatOpen(true)}
-                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#E2E5E1] bg-white px-6 text-sm font-medium text-[#111315] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E4D3B] hover:text-[#1E4D3B] whitespace-nowrap shrink-0 dark:border-[#222725] dark:bg-[#131618] dark:text-[#F1F5F9] dark:hover:border-[#34D399] dark:hover:text-[#34D399]"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#E2E5E1] bg-white px-4 text-xs font-medium text-[#111315] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E4D3B] hover:text-[#1E4D3B] whitespace-nowrap shrink-0 dark:border-[#222725] dark:bg-[#131618] dark:text-[#F1F5F9] dark:hover:border-[#34D399] dark:hover:text-[#34D399] sm:px-6 sm:text-sm"
                   >
-                    <span>Ask About My Work</span>
+                    <span>Ask About Me</span>
                   </button>
                 </div>
               </motion.div>
 
               <motion.aside
-                initial={{ opacity: 0, y: 18 }}
+                initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, delay: 0.14, ease: EASE_CURVE }}
-                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E5E1] bg-white shadow-sm dark:border-[#222725] dark:bg-[#131618] lg:col-span-5"
+                transition={{ duration: 0.5, delay: 0.12, ease: EASE_CURVE }}
+                onMouseEnter={() => setIsProfileHovered(true)}
+                onMouseLeave={() => setIsProfileHovered(false)}
+                className="group relative flex min-h-[320px] overflow-hidden rounded-3xl border border-[#E2E5E1] bg-[#ECEFE9] pt-13 pr-6 pb-4 pl-4 transition-colors duration-200 hover:border-[#1E4D3B]/40 dark:border-[#222725] dark:bg-[#121615] dark:hover:border-[#34D399]/35 sm:min-h-[440px] sm:pt-18 sm:pr-11 sm:pb-6 sm:pl-6 lg:col-span-6 lg:min-h-[490px]"
               >
-                <div className="flex items-center gap-5 border-b border-[#E2E5E1] p-6 dark:border-[#222725]">
-                  {avatarSource ? (
+                <CartoonBotBackdrop isHovered={isProfileHovered} />
+
+                <div className="relative z-10 w-full overflow-hidden rounded-2xl border border-white/80 bg-[#131618] shadow-[0_24px_48px_-20px_rgba(17,19,21,0.35)] dark:border-[#222725] dark:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.85)]">
+                  {avatarSource && !avatarLoadFailed ? (
                     <img
                       src={avatarSource}
                       alt={profile.fullName}
                       referrerPolicy="no-referrer"
-                      className="h-20 w-20 shrink-0 rounded-2xl border border-[#E2E5E1] object-cover dark:border-[#222725]"
+                      onError={() => setAvatarLoadFailed(true)}
+                      className="h-[270px] w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02] sm:h-[380px] lg:h-full"
                     />
                   ) : (
                     <div
                       aria-label={profile.fullName}
-                      className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#1E4D3B] font-display text-2xl font-semibold tracking-tight text-white dark:bg-[#34D399] dark:text-[#0B0D0E]"
+                      className="flex h-[270px] w-full items-center justify-center bg-gradient-to-br from-[#1E4D3B] to-[#133528] font-display text-6xl font-semibold tracking-tight text-white transition-transform duration-300 group-hover:scale-[1.02] dark:from-[#1B4334] dark:to-[#0F241C] sm:h-[380px] lg:h-full sm:text-7xl"
                     >
                       {getInitials(profile.fullName)}
                     </div>
                   )}
-                  <div className="min-w-0">
-                    <p className="font-display text-xl font-semibold tracking-tight">
+
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-5 pt-14 pb-4 sm:px-6 sm:pb-5">
+                    <p className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
                       {profile.fullName}
                     </p>
-                    {profile.origin && (
-                      <p className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
-                        {profile.origin}
-                      </p>
-                    )}
+                    <p className="mt-0.5 font-mono text-[11px] text-emerald-300 sm:text-xs">
+                      {profile.origin || profile.location}
+                    </p>
                   </div>
                 </div>
-
-                <dl className="divide-y divide-[#E2E5E1] text-sm dark:divide-[#222725]">
-                  <div className="px-6 py-4">
-                    <dt className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                      Current Role
-                    </dt>
-                    <dd className="mt-1 font-medium leading-snug">{currentRoleSummary}</dd>
-                  </div>
-
-                  {primaryEducation && (
-                    <div className="px-6 py-4">
-                      <dt className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                        Education
-                      </dt>
-                      <dd className="mt-1 leading-snug text-[#475569] dark:text-[#94A3B8]">
-                        {primaryEducation}
-                      </dd>
-                    </div>
-                  )}
-
-                  {profile.githubAccounts.length > 0 && (
-                    <div className="px-6 py-4">
-                      <dt className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                        GitHub Profiles
-                      </dt>
-                      <dd className="mt-2 flex flex-wrap gap-4">
-                        {profile.githubAccounts.map((rawUrl) => {
-                          const safeUrl = sanitizeHttpUrl(rawUrl);
-                          if (!safeUrl) return null;
-                          return (
-                            <a
-                              key={safeUrl}
-                              href={safeUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#1E4D3B] underline-offset-4 transition-transform duration-150 hover:translate-x-0.5 hover:underline dark:text-[#34D399]"
-                            >
-                              <Github className="h-3.5 w-3.5" />
-                              <span>{formatGithubHandle(safeUrl)}</span>
-                            </a>
-                          );
-                        })}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
               </motion.aside>
             </div>
+
+            {/* Editorial Hairline Profile Index */}
+            <motion.dl
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.18, ease: EASE_CURVE }}
+              className="mt-10 grid divide-y divide-[#E2E5E1] border-y border-[#E2E5E1] text-sm dark:divide-[#222725] dark:border-[#222725] md:mt-14 md:grid-cols-3 md:divide-x md:divide-y-0"
+            >
+              {/* Column 1: Current Role */}
+              <div className="flex flex-col justify-between py-5 md:py-6 md:pr-8">
+                <div>
+                  <div className="flex items-center justify-between gap-3 font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                    <dt>Current Role</dt>
+                    {visibleExperiences[0]?.period && (
+                      <span className="tabular-nums">{visibleExperiences[0].period}</span>
+                    )}
+                  </div>
+                  <dd className="mt-2.5">
+                    <p className="font-display text-base font-semibold leading-snug text-[#111315] dark:text-[#F1F5F9] sm:text-lg">
+                      {visibleExperiences[0]?.role || profile.roleTitle}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8]">
+                      {visibleExperiences[0]?.organization || profile.location}
+                    </p>
+                  </dd>
+                </div>
+
+                <a
+                  href="#experience"
+                  className="mt-4 inline-flex min-h-[36px] items-center gap-1.5 font-mono text-xs font-medium text-[#1E4D3B] underline-offset-4 transition-transform duration-150 hover:translate-x-0.5 hover:underline dark:text-[#34D399]"
+                >
+                  <span>Career timeline</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+
+              {/* Column 2: Education */}
+              <div className="flex flex-col justify-between py-5 md:px-8 md:py-6">
+                <div>
+                  <div className="flex items-center justify-between gap-3 font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                    <dt>Education</dt>
+                    {educationItems[0]?.period && (
+                      <span className="tabular-nums">{educationItems[0].period}</span>
+                    )}
+                  </div>
+                  <dd className="mt-2.5">
+                    <p className="font-display text-base font-semibold leading-snug text-[#111315] dark:text-[#F1F5F9] sm:text-lg">
+                      {educationItems[0]?.title || profile.origin || profile.location}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8]">
+                      {educationItems[0]?.issuer || profile.location}
+                    </p>
+                  </dd>
+                </div>
+
+                <a
+                  href="#credentials"
+                  className="mt-4 inline-flex min-h-[36px] items-center gap-1.5 font-mono text-xs font-medium text-[#1E4D3B] underline-offset-4 transition-transform duration-150 hover:translate-x-0.5 hover:underline dark:text-[#34D399]"
+                >
+                  <span>
+                    Academic &amp;{' '}
+                    {certificationItems.length > 0 ? `${certificationItems.length} TESDA` : 'Credentials'}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+
+              {/* Column 3: GitHub Profiles */}
+              <div className="flex flex-col justify-between py-5 md:py-6 md:pl-8">
+                <div>
+                  <div className="flex items-center justify-between gap-3 font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                    <dt>Code &amp; Repositories</dt>
+                    {profile.githubAccounts.length > 0 && (
+                      <span className="tabular-nums">
+                        {profile.githubAccounts.length}{' '}
+                        {profile.githubAccounts.length === 1 ? 'profile' : 'profiles'}
+                      </span>
+                    )}
+                  </div>
+
+                  <dd className="mt-2.5 divide-y divide-[#E2E5E1]/80 dark:divide-[#222725]/80">
+                    {profile.githubAccounts.length > 0 ? (
+                      profile.githubAccounts.map((rawUrl) => {
+                        const safeUrl = sanitizeHttpUrl(rawUrl);
+                        if (!safeUrl) return null;
+                        return (
+                          <a
+                            key={safeUrl}
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex min-h-[38px] items-center justify-between gap-3 py-1.5 font-mono text-xs font-medium text-[#111315] transition-colors hover:text-[#1E4D3B] dark:text-[#F1F5F9] dark:hover:text-[#34D399]"
+                          >
+                            <span className="inline-flex items-center gap-2 truncate">
+                              <Github className="h-3.5 w-3.5 shrink-0 text-[#64748B] dark:text-[#94A3B8]" />
+                              <span className="truncate">github.com/{formatGithubHandle(safeUrl)}</span>
+                            </span>
+                            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#1E4D3B] dark:text-[#34D399]" />
+                          </a>
+                        );
+                      })
+                    ) : (
+                      <a
+                        href={`mailto:${profile.contactEmail}`}
+                        className="flex min-h-[38px] items-center justify-between gap-3 font-mono text-xs font-medium text-[#1E4D3B] hover:underline dark:text-[#34D399]"
+                      >
+                        <span className="truncate">{profile.contactEmail}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                      </a>
+                    )}
+                  </dd>
+                </div>
+
+                <a
+                  href="#work"
+                  className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 font-mono text-xs font-medium text-[#1E4D3B] underline-offset-4 transition-transform duration-150 hover:translate-x-0.5 hover:underline dark:text-[#34D399]"
+                >
+                  <span>Selected engineering work</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+            </motion.dl>
           </section>
 
           {/* Interactive Projects Showcase */}
-          <section id="work" className="border-t border-[#E2E5E1] py-16 dark:border-[#222725] lg:py-20">
+          <section id="work" className="py-12 sm:py-16 lg:py-20">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.45, ease: EASE_CURVE }}
-              className="flex flex-col justify-between gap-6 pb-8 md:flex-row md:items-end"
+              className="flex flex-col justify-between gap-5 pb-8 md:flex-row md:items-end"
             >
               <div>
                 <p className="font-mono text-xs text-[#1E4D3B] dark:text-[#34D399]">
                   01. Selected Systems &amp; Repositories
                 </p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+                <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-balance sm:text-4xl">
                   Engineering Work
                 </h2>
               </div>
@@ -399,7 +483,7 @@ export default function App() {
               <div
                 role="tablist"
                 aria-label="Filter projects by category"
-                className="relative flex flex-wrap gap-1 rounded-xl border border-[#E2E5E1] bg-white p-1 dark:border-[#222725] dark:bg-[#131618]"
+                className="relative flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[#E2E5E1] bg-white p-1 dark:border-[#222725] dark:bg-[#131618]"
               >
                 {FILTER_OPTIONS.map((category) => {
                   const isActive = selectedCategory === category;
@@ -410,7 +494,7 @@ export default function App() {
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => setSelectedCategory(category)}
-                      className={`relative z-10 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      className={`relative z-10 min-h-[36px] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                         isActive
                           ? 'text-white dark:text-[#0B0D0E]'
                           : 'text-[#475569] hover:text-[#111315] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9]'
@@ -585,13 +669,13 @@ export default function App() {
             )}
           </section>
 
-          {/* Interactive Career Timeline & Credentials Bento */}
+          {/* Interactive Career Timeline & Credentials */}
           <section
             id="experience"
-            className="border-t border-[#E2E5E1] py-16 dark:border-[#222725] lg:py-20"
+            className="border-t border-[#E2E5E1] py-12 dark:border-[#222725] sm:py-16 lg:py-20"
           >
-            <div className="grid gap-10 lg:grid-cols-12">
-              {/* Interactive Career Timeline */}
+            <div className="grid gap-12 lg:grid-cols-12">
+              {/* Interactive Career Ledger */}
               <motion.div
                 initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -602,11 +686,11 @@ export default function App() {
                 <p className="font-mono text-xs text-[#1E4D3B] dark:text-[#34D399]">
                   02. Career Progression
                 </p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+                <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-4xl">
                   Work Experience
                 </h2>
 
-                <div className="mt-8 space-y-3">
+                <div className="mt-7 divide-y divide-[#E2E5E1] border-y border-[#E2E5E1] dark:divide-[#222725] dark:border-[#222725]">
                   {visibleExperiences.map((exp) => {
                     const isSelected = activeExperience?.id === exp.id;
                     return (
@@ -614,22 +698,35 @@ export default function App() {
                         key={exp.id}
                         type="button"
                         onClick={() => setSelectedExpId(exp.id)}
-                        className={`relative block w-full rounded-2xl border p-5 text-left transition-all duration-200 ${
+                        aria-expanded={isSelected}
+                        className={`block w-full px-3 py-5 text-left transition-colors duration-200 sm:px-4 ${
                           isSelected
-                            ? 'border-[#1E4D3B] bg-white shadow-sm dark:border-[#34D399] dark:bg-[#131618]'
-                            : 'border-[#E2E5E1] bg-white/60 hover:border-[#1E4D3B]/40 hover:bg-white dark:border-[#222725] dark:bg-[#131618]/60 dark:hover:border-[#34D399]/40 dark:hover:bg-[#131618]'
+                            ? 'bg-white/85 dark:bg-[#131618]'
+                            : 'hover:bg-white/50 dark:hover:bg-[#131618]/50'
                         }`}
                       >
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <h3 className="font-display text-lg font-semibold">{exp.role}</h3>
-                          <span className="font-mono text-xs tabular-nums text-[#64748B] dark:text-[#94A3B8]">
-                            {exp.period}
-                          </span>
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <h3 className="font-display text-base font-semibold sm:text-lg">
+                              {exp.role}
+                            </h3>
+                            <p className="mt-1 text-xs font-medium text-[#1E4D3B] dark:text-[#34D399]">
+                              {exp.organization}
+                              {exp.location ? ` · ${exp.location}` : ''}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
+                            <span className="font-mono text-[11px] tabular-nums text-[#64748B] dark:text-[#94A3B8] sm:text-xs">
+                              {exp.period}
+                            </span>
+                            <ChevronDown
+                              className={`h-4 w-4 text-[#64748B] transition-transform duration-200 dark:text-[#94A3B8] ${
+                                isSelected ? 'rotate-180 text-[#1E4D3B] dark:text-[#34D399]' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </div>
                         </div>
-                        <p className="mt-1 text-xs font-medium text-[#1E4D3B] dark:text-[#34D399]">
-                          {exp.organization}
-                          {exp.location ? ` · ${exp.location}` : ''}
-                        </p>
 
                         <AnimatePresence initial={false}>
                           {isSelected && (
@@ -640,7 +737,7 @@ export default function App() {
                               transition={{ duration: 0.22, ease: EASE_CURVE }}
                               className="overflow-hidden"
                             >
-                              <p className="mt-3 border-t border-[#E2E5E1] pt-3 text-sm leading-relaxed text-[#475569] dark:border-[#222725] dark:text-[#94A3B8]">
+                              <p className="mt-3 text-sm leading-relaxed text-[#475569] dark:text-[#94A3B8]">
                                 {exp.details}
                               </p>
                             </motion.div>
@@ -652,7 +749,7 @@ export default function App() {
                 </div>
               </motion.div>
 
-              {/* Education & TESDA Certifications */}
+              {/* Unified Education & TESDA Monograph Sheet */}
               <motion.div
                 id="credentials"
                 initial={{ opacity: 0, y: 16 }}
@@ -664,28 +761,28 @@ export default function App() {
                 <p className="font-mono text-xs text-[#1E4D3B] dark:text-[#34D399]">
                   03. Academic &amp; National Credentials
                 </p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+                <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-4xl">
                   Education &amp; Certifications
                 </h2>
 
-                <div className="mt-8 space-y-5">
+                <div className="mt-7 divide-y divide-[#E2E5E1] rounded-2xl border border-[#E2E5E1] bg-white dark:divide-[#222725] dark:border-[#222725] dark:bg-[#131618]">
                   {educationItems.length > 0 && (
-                    <div className="rounded-2xl border border-[#E2E5E1] bg-white p-6 shadow-sm dark:border-[#222725] dark:bg-[#131618]">
+                    <div className="p-5 sm:p-6">
                       <h3 className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
                         University Degree
                       </h3>
-                      <div className="mt-4 space-y-5">
+                      <div className="mt-3.5 space-y-4">
                         {educationItems.map((edu) => (
                           <div key={edu.id}>
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
-                              <p className="font-display text-lg font-semibold leading-snug">
+                              <p className="font-display text-base font-semibold leading-snug sm:text-lg">
                                 {edu.title}
                               </p>
                               <span className="font-mono text-xs tabular-nums text-[#64748B] dark:text-[#94A3B8]">
                                 {edu.period}
                               </span>
                             </div>
-                            <p className="mt-1.5 text-sm text-[#475569] dark:text-[#94A3B8]">
+                            <p className="mt-1 text-sm text-[#475569] dark:text-[#94A3B8]">
                               {edu.issuer}
                             </p>
                             {edu.details && (
@@ -700,15 +797,15 @@ export default function App() {
                   )}
 
                   {certificationItems.length > 0 && (
-                    <div className="rounded-2xl border border-[#E2E5E1] bg-white p-6 shadow-sm dark:border-[#222725] dark:bg-[#131618]">
+                    <div className="p-5 sm:p-6">
                       <h3 className="font-mono text-xs text-[#64748B] dark:text-[#94A3B8]">
                         TESDA National Certifications
                       </h3>
-                      <div className="mt-4 divide-y divide-[#E2E5E1] dark:divide-[#222725]">
+                      <div className="mt-3.5 divide-y divide-[#E2E5E1]/70 dark:divide-[#222725]/70">
                         {certificationItems.map((cert) => (
                           <div
                             key={cert.id}
-                            className="flex flex-wrap items-baseline justify-between gap-2 py-3.5 first:pt-0 last:pb-0"
+                            className="flex flex-wrap items-baseline justify-between gap-2 py-3 first:pt-0 last:pb-0"
                           >
                             <div>
                               <p className="text-sm font-semibold">{cert.title}</p>
@@ -729,8 +826,8 @@ export default function App() {
             </div>
           </section>
 
-          {/* Skills Bento Grid */}
-          <section id="skills" className="border-t border-[#E2E5E1] py-16 dark:border-[#222725] lg:py-20">
+          {/* Swiss Specification Matrix (Skills) */}
+          <section id="skills" className="border-t border-[#E2E5E1] py-12 dark:border-[#222725] sm:py-16 lg:py-20">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -740,39 +837,33 @@ export default function App() {
               <p className="font-mono text-xs text-[#1E4D3B] dark:text-[#34D399]">
                 04. Technical Capabilities
               </p>
-              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-4xl">
                 Engineering &amp; Operations Matrix
               </h2>
             </motion.div>
 
-            <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {visibleSkills.map((group, idx) => (
                 <motion.div
                   key={group.id}
-                  initial={{ opacity: 0, y: 16 }}
+                  initial={{ opacity: 0, y: 14 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.15 }}
-                  whileHover={{ y: -3 }}
                   transition={{ duration: 0.35, delay: idx * 0.04, ease: EASE_CURVE }}
-                  className="rounded-2xl border border-[#E2E5E1] bg-white p-6 shadow-sm transition-colors hover:border-[#1E4D3B]/45 dark:border-[#222725] dark:bg-[#131618] dark:hover:border-[#34D399]/45"
+                  className="border-t-2 border-[#111315]/15 pt-4 dark:border-[#F1F5F9]/15"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-display text-lg font-semibold">{group.category}</h3>
-                    <Layers className="h-4 w-4 text-[#1E4D3B] dark:text-[#34D399]" aria-hidden="true" />
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="font-display text-base font-semibold tracking-tight sm:text-lg">
+                      {group.category}
+                    </h3>
+                    <span className="font-mono text-[11px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
                   </div>
-                  <ul className="mt-4 space-y-2 border-t border-[#E2E5E1] pt-4 font-mono text-xs dark:border-[#222725]">
+                  <ul className="mt-3 space-y-1.5 font-mono text-xs text-[#475569] dark:text-[#94A3B8]">
                     {group.items.map((item) => (
-                      <li
-                        key={item}
-                        className="flex items-start gap-2.5 text-[#111315] dark:text-[#E2E8F0]"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="mt-0.5 text-[#1E4D3B] dark:text-[#34D399]"
-                        >
-                          /
-                        </span>
-                        <span>{item}</span>
+                      <li key={item} className="leading-relaxed">
+                        {item}
                       </li>
                     ))}
                   </ul>
@@ -783,10 +874,10 @@ export default function App() {
 
         </main>
 
-        {/* Footer with Looping Tech Stack Logos & Minimalist Colophon */}
+        {/* Footer with Looping Tech Stack Logos & Mobile-Safe Colophon */}
         <footer className="border-t border-[#E2E5E1] bg-white dark:border-[#222725] dark:bg-[#131618]">
           <TechLogoMarquee />
-          <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-8 pr-28 text-xs text-[#64748B] dark:text-[#94A3B8]">
+          <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-4 px-5 py-8 pb-20 text-xs text-[#64748B] dark:text-[#94A3B8] sm:flex-row sm:flex-wrap sm:items-center sm:px-6 sm:pb-20 lg:pb-9">
             <p>
               © {new Date().getFullYear()} {profile.fullName}. {profile.location}.
             </p>

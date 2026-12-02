@@ -233,20 +233,20 @@ async function startServer() {
     const gateway = getAiGatewayConfig();
     const groq = getGroqConfig();
     const ai = getAiClient();
-    const configuredCount = [gateway, groq, ai].filter(Boolean).length;
+    const configuredCount = [ai, groq, gateway].filter(Boolean).length;
     res.json({
       ok: true,
       endpoint: '/api/assistant',
       method: 'POST',
       configured: configuredCount > 0,
-      provider: gateway
-        ? 'AI Gateway'
+      provider: ai
+        ? 'Gemini Direct'
         : groq
           ? 'Groq'
-          : ai
-            ? 'Gemini Direct'
+          : gateway
+            ? 'AI Gateway'
             : 'Unconfigured',
-      model: gateway ? gateway.model : groq ? groq.model : ai ? 'gemini-4-hydrogen' : null,
+      model: ai ? 'gemini-4-hydrogen' : groq ? groq.model : gateway ? gateway.model : null,
       fallbackAvailable: configuredCount > 1,
       message:
         'Send a POST request with JSON { question, history, portfolioData } to chat with the AI assistant.',
@@ -271,13 +271,12 @@ async function startServer() {
         return;
       }
 
-      const gateway = getAiGatewayConfig();
-      const groq = getGroqConfig();
       const ai = getAiClient();
-      if (!gateway && !groq && !ai) {
+      const groq = getGroqConfig();
+      const gateway = getAiGatewayConfig();
+      if (!ai && !groq && !gateway) {
         res.status(503).json({
-          error:
-            'The AI assistant is not configured with an AI_GATEWAY_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY on the server yet.',
+          error: 'The AI assistant is not configured yet. Please try again later.',
         });
         return;
       }
@@ -299,51 +298,10 @@ async function startServer() {
 
       let answerText = '';
       let activeProvider = '';
-      let lastUpstreamError: unknown = null;
+      const providerErrors: string[] = [];
 
-      if (gateway) {
-        try {
-          answerText = await queryOpenAiCompatibleChat(
-            gateway,
-            'AI Gateway',
-            systemInstruction,
-            safeHistory,
-            question.trim()
-          );
-          if (answerText) {
-            activeProvider = `AI Gateway (${gateway.model})`;
-          }
-        } catch (err) {
-          lastUpstreamError = err;
-          console.warn(
-            'AI Gateway request failed:',
-            err instanceof Error ? err.message : String(err)
-          );
-        }
-      }
-
-      if (!answerText && groq) {
-        try {
-          answerText = await queryOpenAiCompatibleChat(
-            groq,
-            'Groq',
-            systemInstruction,
-            safeHistory,
-            question.trim()
-          );
-          if (answerText) {
-            activeProvider = `Groq (${groq.model})`;
-          }
-        } catch (err) {
-          lastUpstreamError = err;
-          console.warn(
-            'Groq request failed:',
-            err instanceof Error ? err.message : String(err)
-          );
-        }
-      }
-
-      if (!answerText && ai) {
+      // 1. Primary: Gemini Direct (try active Gemini models safely)
+      if (ai) {
         const contents = [
           ...safeHistory.map((turn) => ({
             role: turn.role,
@@ -357,10 +315,9 @@ async function startServer() {
 
         const modelsToTry = [
           'gemini-4-hydrogen',
+          'gemini-3.5-flash-lite',
           'gemini-3.1-flash-lite',
-          'gemini-2.5-flash',
         ] as const;
-        let geminiError: unknown = null;
 
         for (const modelName of modelsToTry) {
           try {
@@ -377,32 +334,60 @@ async function startServer() {
               break;
             }
           } catch (err: unknown) {
-            geminiError = err;
             const msg = err instanceof Error ? err.message : String(err);
-            const isRetryable =
-              msg.includes('503') ||
-              msg.includes('UNAVAILABLE') ||
-              msg.includes('429') ||
-              msg.includes('RESOURCE_EXHAUSTED') ||
-              msg.includes('404') ||
-              msg.includes('NOT_FOUND');
-            if (!isRetryable) {
-              throw err;
-            }
+            providerErrors.push(`Gemini (${modelName}): ${msg}`);
+            console.warn(`Gemini model ${modelName} failed:`, msg);
           }
-        }
-
-        if (!answerText && geminiError) {
-          lastUpstreamError = geminiError;
         }
       }
 
-      if (!answerText && lastUpstreamError) {
-        throw lastUpstreamError;
+      // 2. Fallback: Groq
+      if (!answerText && groq) {
+        try {
+          answerText = await queryOpenAiCompatibleChat(
+            groq,
+            'Groq',
+            systemInstruction,
+            safeHistory,
+            question.trim()
+          );
+          if (answerText) {
+            activeProvider = `Groq (${groq.model})`;
+          }
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          providerErrors.push(`Groq: ${msg}`);
+          console.warn('Groq request failed:', msg);
+        }
+      }
+
+      // 3. Last Option: Custom AI Gateway
+      if (!answerText && gateway) {
+        try {
+          answerText = await queryOpenAiCompatibleChat(
+            gateway,
+            'AI Gateway',
+            systemInstruction,
+            safeHistory,
+            question.trim()
+          );
+          if (answerText) {
+            activeProvider = `AI Gateway (${gateway.model})`;
+          }
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          providerErrors.push(`AI Gateway: ${msg}`);
+          console.warn('AI Gateway request failed:', msg);
+        }
       }
 
       if (!answerText) {
-        res.status(502).json({ error: 'No response returned from the assistant model.' });
+        if (providerErrors.length > 0) {
+          console.error('All configured AI providers failed:', providerErrors.join(' | '));
+        }
+        res.status(503).json({
+          error: 'The AI assistant is temporarily unavailable right now. Please try again in a moment.',
+        });
         return;
       }
 
@@ -410,7 +395,9 @@ async function startServer() {
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unable to process assistant request.';
       console.error('Assistant API error:', message);
-      res.status(500).json({ error: message });
+      res.status(500).json({
+        error: 'The AI assistant encountered a temporary issue. Please try again in a moment.',
+      });
     }
   });
 

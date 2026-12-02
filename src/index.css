@@ -26,6 +26,47 @@
   animation-play-state: paused;
 }
 
+@keyframes bot-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(3deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(5deg);
+  }
+}
+
+@keyframes bot-antenna {
+  0%, 100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes bot-blink {
+  0%, 42%, 46%, 88%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  44%, 90% {
+    transform: scaleY(0.08);
+  }
+}
+
+.animate-bot-float {
+  animation: bot-float 4.4s ease-in-out infinite;
+}
+
+.animate-bot-antenna {
+  transform-origin: bottom center;
+  animation: bot-antenna 2.8s ease-in-out infinite;
+}
+
+.animate-bot-blink {
+  transform-origin: center center;
+  animation: bot-blink 5.2s ease-in-out infinite;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -40,7 +81,10 @@
     html {
       scroll-behavior: auto;
     }
-    .animate-logo-marquee {
+    .animate-logo-marquee,
+    .animate-bot-float,
+    .animate-bot-antenna,
+    .animate-bot-blink {
       animation: none;
     }
     *, *::before, *::after {
