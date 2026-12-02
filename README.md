@@ -20,7 +20,7 @@ No public Login or Admin button is rendered on the site. Open the Admin Console 
 ## Local Development
 
 ```bash
-npm install
+npm install --legacy-peer-deps
 cp .env.example .env
 npm run dev
 ```
