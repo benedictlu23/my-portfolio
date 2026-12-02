@@ -78,6 +78,17 @@ async function startServer() {
     next();
   });
 
+  app.get('/api/assistant', (_req, res) => {
+    res.json({
+      ok: true,
+      endpoint: '/api/assistant',
+      method: 'POST',
+      configured: Boolean(getAiClient()),
+      message:
+        'Send a POST request with JSON { question, history, portfolioData } to chat with the Gemini AI assistant.',
+    });
+  });
+
   app.post('/api/assistant', async (req, res) => {
     try {
       const { question, history, portfolioData } = req.body as {
@@ -194,7 +205,7 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
